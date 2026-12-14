@@ -1,0 +1,349 @@
+import { useRef, useMemo, useState, type CSSProperties } from "react";
+import {
+  ChevronDown,
+  Ellipsis,
+  Heart,
+  ListMusic,
+  LoaderCircle,
+  Pause,
+  Play,
+  Repeat,
+  Repeat1,
+  Shuffle,
+  SkipBack,
+  SkipForward,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
+import { Cover, Dialog, hash, hue } from "./shared";
+import { usePlayer, heart, saveQueue, get } from "../store";
+import { toggle, skip, seek, volume } from "../audio";
+import { clock, shuffle, type Track } from "../model";
+
+export function Like({ id }: { id: string }) {
+  const liked = usePlayer((s) => s.liked.has(id));
+  return (
+    <button
+      className="icon"
+      aria-label="Favourite"
+      aria-pressed={liked}
+      onClick={() => heart(id)}
+    >
+      <Heart fill={liked ? "currentColor" : "none"} />
+    </button>
+  );
+}
+function Transport({ full = false }: { full?: boolean }) {
+  const playing = usePlayer((s) => s.playing);
+  const loading = usePlayer((s) => s.loading);
+  const queue = usePlayer((s) => s.queue);
+  const Icon = loading ? LoaderCircle : playing ? Pause : Play;
+  return (
+    <div className="transport">
+      {full && (
+        <button
+          className="icon"
+          aria-label="Shuffle"
+          aria-pressed={queue.shuffle}
+          onClick={() => saveQueue(shuffle(queue, !queue.shuffle))}
+        >
+          <Shuffle />
+        </button>
+      )}
+      <button
+        className="icon previous"
+        aria-label="Previous song"
+        onClick={() => skip(-1)}
+      >
+        <SkipBack fill="currentColor" />
+      </button>
+      <button
+        className="icon play"
+        aria-label={playing || loading ? "Pause" : "Play"}
+        onClick={toggle}
+      >
+        <Icon
+          className={loading ? "spin" : ""}
+          fill={loading ? "none" : "currentColor"}
+        />
+      </button>
+      <button className="icon" aria-label="Next song" onClick={() => skip(1)}>
+        <SkipForward fill="currentColor" />
+      </button>
+      {full && (
+        <button
+          className="icon"
+          aria-label={`Repeat: ${queue.repeat}`}
+          aria-pressed={queue.repeat !== "off"}
+          onClick={() =>
+            saveQueue({
+              ...queue,
+              repeat:
+                queue.repeat === "off"
+                  ? "all"
+                  : queue.repeat === "all"
+                    ? "one"
+                    : "off",
+            })
+          }
+        >
+          {queue.repeat === "one" ? <Repeat1 /> : <Repeat />}
+        </button>
+      )}
+    </div>
+  );
+}
+function Volume() {
+  const value = usePlayer((s) => s.volume);
+  const last = useRef(1);
+  return (
+    <div className="volume">
+      <button
+        className="icon"
+        aria-label={value ? "Mute" : "Unmute"}
+        onClick={() => {
+          if (value) last.current = value;
+          volume(value ? 0 : last.current);
+        }}
+      >
+        {value ? <Volume2 /> : <VolumeX />}
+      </button>
+      <input
+        aria-label="Volume"
+        type="range"
+        min="0"
+        max="1"
+        step=".01"
+        value={value}
+        onChange={(e) => volume(+e.target.value)}
+      />
+    </div>
+  );
+}
+function Progress({ track, full = false }: { track: Track; full?: boolean }) {
+  const duration = usePlayer((s) => s.duration) || track.duration;
+  const time = usePlayer((s) => s.time);
+  const [preview, display] = useState<number>();
+  const drag = useRef<{ x: number; time: number }>(null);
+  const fraction = duration ? Math.min(1, (preview ?? time) / duration) : 0;
+  const bars = useMemo(() => {
+    if (!full) return;
+    const seed = hash(track.id);
+    return Array.from({ length: 240 }, (_, i) => (
+      <i
+        key={i}
+        style={{
+          height: `${12 + Math.abs(Math.sin(i * 23 + seed) * Math.cos(i * 0.125 + seed)) * 81}%`,
+        }}
+      />
+    ));
+  }, [track, full]);
+  if (!full)
+    return (
+      <div className="line">
+        <div style={{ transform: `scaleX(${fraction})` }} />
+      </div>
+    );
+  return (
+    <div className="scrubber">
+      <div
+        className="wave"
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          drag.current = { x: e.clientX, time };
+          display(time);
+        }}
+        onPointerMove={(e) => {
+          if (!drag.current) return;
+          const distance =
+            (drag.current.x - e.clientX) / (2 * e.currentTarget.clientWidth);
+          display(
+            Math.max(
+              0,
+              Math.min(duration, drag.current.time + distance * duration),
+            ),
+          );
+        }}
+        onPointerUp={(e) => {
+          if (!drag.current) return;
+          if (Math.abs(e.clientX - drag.current.x) < 4) {
+            const rect = e.currentTarget.getBoundingClientRect();
+            seek(((e.clientX - rect.left) * duration) / rect.width);
+          } else seek(preview ?? time);
+          drag.current = null;
+          display(undefined);
+        }}
+        onPointerCancel={() => {
+          drag.current = null;
+          display(undefined);
+        }}
+      >
+        <div
+          className="bars"
+          style={{ transform: `translate3d(${25 - 100 * fraction}%,0,0)` }}
+        >
+          {bars}
+        </div>
+        <div className="played" aria-hidden="true">
+          <div
+            className="bars"
+            style={{ transform: `translate3d(${25 - 100 * fraction}%,0,0)` }}
+          >
+            {bars}
+          </div>
+        </div>
+        <input
+          aria-label="Seek"
+          aria-valuetext={`${clock(preview ?? time)} of ${clock(duration)}`}
+          type="range"
+          min={0}
+          max={duration || 1}
+          value={preview ?? time}
+          onChange={(e) => seek(+e.target.value)}
+        />
+      </div>
+      <div className="times">
+        <span>{clock(preview ?? time)}</span>
+        <span>{clock(duration)}</span>
+      </div>
+    </div>
+  );
+}
+
+type Props = {
+  track: Track;
+  openQueue: () => void;
+  expand: (value: boolean) => void;
+};
+export function Mini({ track, expand, openQueue }: Props) {
+  return (
+    <section
+      className="mini"
+      aria-label="Mini player"
+      style={{ "--art": hue(track) } as CSSProperties}
+    >
+      <Progress track={track} />
+      <button
+        className="details"
+        aria-haspopup="dialog"
+        title="Open Now Playing"
+        onClick={() => expand(true)}
+      >
+        <Cover track={track} />
+        <span className="labels">
+          <strong>{track.title}</strong>
+          <span>{track.artist}</span>
+        </span>
+      </button>
+      <Transport />
+      <div className="extra">
+        <Like id={track.id} />
+        <Volume />
+        <button className="icon" onClick={openQueue} aria-label="Show queue">
+          <ListMusic />
+        </button>
+      </div>
+    </section>
+  );
+}
+export function Now({
+  track,
+  expand,
+  openQueue,
+  more,
+}: Props & { more: () => void }) {
+  const drag = useRef<{ x: number; y: number; art: boolean }>(null);
+  const message = usePlayer((s) => s.message);
+  const close = () => expand(false);
+  const queue = usePlayer((s) => s.queue);
+  return (
+    <Dialog label="Now playing" kind="now" close={close}>
+      <div
+        className="deck"
+        style={{ "--art": hue(track) } as CSSProperties}
+        onPointerDown={(e) => {
+          if ((e.target as Element).closest("button,input,.scrubber")) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          drag.current = {
+            x: e.clientX,
+            y: e.clientY,
+            art: !!(e.target as Element).closest(".art"),
+          };
+        }}
+        onPointerMove={(e) => {
+          const start = drag.current;
+          if (!start) return;
+          const dx = e.clientX - start.x,
+            dy = e.clientY - start.y;
+          e.currentTarget.style.setProperty(
+            "--slide",
+            `${start.art && Math.abs(dx) > Math.abs(dy) ? dx * 0.5 : 0}px`,
+          );
+          e.currentTarget.style.setProperty(
+            "--pull",
+            `${Math.abs(dx) < dy ? dy * 0.7 : 0}px`,
+          );
+        }}
+        onPointerUp={(e) => {
+          const start = drag.current;
+          if (!start) return;
+          drag.current = null;
+          e.currentTarget.style.removeProperty("--slide");
+          e.currentTarget.style.removeProperty("--pull");
+          const dx = e.clientX - start.x,
+            dy = e.clientY - start.y;
+          if (dy > 65 && dy > Math.abs(dx)) close();
+          else if (
+            start.art &&
+            Math.abs(dx) > 55 &&
+            Math.abs(dx) > Math.abs(dy)
+          ) {
+            if (dx > 0 && get().time > 3) seek(0);
+            skip(dx < 0 ? 1 : -1);
+          }
+        }}
+        onPointerCancel={(e) => {
+          drag.current = null;
+          e.currentTarget.style.removeProperty("--slide");
+          e.currentTarget.style.removeProperty("--pull");
+        }}
+      >
+        <header>
+          <button className="icon" aria-label="Minimise" onClick={close}>
+            <ChevronDown />
+          </button>
+          <span className="eyebrow">Now playing</span>
+          <button className="icon" aria-label="Song options" onClick={more}>
+            <Ellipsis />
+          </button>
+        </header>
+        <div className="art" key={track.id}>
+          <Cover track={track} />
+        </div>
+        <div className="controls">
+          <div className="track-heading">
+            <div>
+              <h2 title={track.title}>{track.title}</h2>
+              <p>
+                {track.artist}
+                {track.album !== "Unknown album" && ` · ${track.album}`}
+              </p>
+            </div>
+            <Like id={track.id} />
+          </div>
+          <Progress key={track.id} track={track} full />
+          <Transport full />
+          <footer>
+            <Volume />
+            <button className="secondary" onClick={openQueue}>
+              <ListMusic /> Queue · {queue.index + 1} / {queue.ids.length}
+            </button>
+          </footer>
+        </div>
+        <div role="status" className="toast">
+          {message.endsWith("indexed") ? "" : message}
+        </div>
+      </div>
+    </Dialog>
+  );
+}
