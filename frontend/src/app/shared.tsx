@@ -106,8 +106,11 @@ export function Welcome({
     <main className="welcome">
       <AppHeader theme={theme} flipTheme={flipTheme} settings={help} help />
       <div className="intro">
-        <div className="welcome-art">
-          <AmbientRoom />
+        <div className="press" aria-hidden="true">
+          <div className="vinyl">
+            <span className="vinyl-disc" />
+          </div>
+          <div className="sleeve" />
         </div>
         <div className="copy">
           <div className="eyebrow">
