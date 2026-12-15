@@ -238,20 +238,16 @@ function PickDelete({
   const disk = canEraseDisk();
   return (
     <SongChecklist
-      title={disk ? "Delete forever" : "Remove songs"}
+      title="Delete forever"
       note={
         disk
           ? "Check the songs to erase from this device. You’ll confirm before anything is deleted."
-          : "Check songs to remove from Let's Play. Choose a music folder to erase files from disk."
+          : "Check songs to delete from Let's Play. Without a linked music folder, files stay on disk and are only removed from the app."
       }
       pool={ids ?? []}
-      idleLabel={disk ? "Delete forever" : "Remove from library"}
+      idleLabel="Delete forever"
       danger
-      actionLabel={(n) =>
-        disk
-          ? `Delete ${n.toLocaleString()} forever`
-          : `Remove ${n.toLocaleString()}`
-      }
+      actionLabel={(n) => `Delete ${n.toLocaleString()} forever`}
       close={close}
       onConfirm={(picked) =>
         change({
@@ -409,8 +405,8 @@ export function Sheets({
         {sheet.kind === "How it works" && (
           <>
             <p>
-              Choose a folder or select individual songs. Let's Play reads tags
-              and artwork on this device. It never uploads your audio.
+              Choose a folder or select individual songs. Let&apos;s Play reads
+              tags and artwork on this device. It never uploads your audio.
             </p>
             <p>
               Your browser may ask you to re-link after reopening. Choose the
@@ -449,9 +445,12 @@ export function Sheets({
           <>
             <hr />
             <p className="settings-label">Data</p>
-            <button onClick={() => change({ kind: "Pick delete" })}>
+            <button
+              className="danger-row"
+              onClick={() => change({ kind: "Pick delete" })}
+            >
               <Trash2 />
-              Delete songs…
+              Delete forever…
             </button>
             <button
               onClick={() => {
@@ -557,13 +556,30 @@ export function Sheets({
               <ListPlus />
               Add to playlist
             </button>
-            {!song && ids.length > 1 && (
+            {song ? (
               <button
-                onClick={() => change({ kind: "Pick delete", ids })}
+                className="danger-row"
+                onClick={() =>
+                  change({
+                    kind: "Delete songs",
+                    ids: [song],
+                    name: track?.title ?? group.name,
+                  })
+                }
               >
                 <Trash2 />
-                Delete songs…
+                Delete forever
               </button>
+            ) : (
+              ids.length > 0 && (
+                <button
+                  className="danger-row"
+                  onClick={() => change({ kind: "Pick delete", ids })}
+                >
+                  <Trash2 />
+                  Delete songs…
+                </button>
+              )
             )}
           </>
         )}
@@ -635,20 +651,6 @@ export function Sheets({
             </button>
           </>
         )}
-        {song && (
-          <button
-            onClick={() =>
-              change({
-                kind: "Delete songs",
-                ids: [song],
-                name: track?.title ?? group.name,
-              })
-            }
-          >
-            <Trash2 />
-            {canEraseDisk() ? "Delete forever" : "Remove from library"}
-          </button>
-        )}
       </Dialog>
     );
   }
@@ -699,56 +701,55 @@ export function Sheets({
   if (sheet.kind === "Delete songs") {
     const count = sheet.ids.length;
     const disk = canEraseDisk();
-    const title = disk ? "Delete forever" : "Remove from library";
     const body = disk
       ? count === 1
         ? `Permanently delete “${sheet.name}” from this device? This cannot be undone.`
         : `Permanently delete ${count.toLocaleString()} songs from this device? This cannot be undone.`
       : count === 1
-        ? `Remove “${sheet.name}” from Let's Play? The file stays on this device.`
-        : `Remove ${count.toLocaleString()} songs from Let's Play? The files stay on this device.`;
+        ? `Delete “${sheet.name}” from Let's Play forever? On this device we can only remove it from the app library.`
+        : `Delete ${count.toLocaleString()} songs from Let's Play forever? On this device we can only remove them from the app library.`;
     return (
-      <Dialog label={title} close={close}>
+      <Dialog label="Delete forever" close={close}>
         <p>{body}</p>
-        {disk && (
-          <button
-            className="action"
-            onClick={() => {
-              void destroySongs(sheet.ids)
-                .then(({ erased }) =>
-                  done(
-                    erased === 1
-                      ? "Song deleted from this device"
-                      : `${erased.toLocaleString()} songs deleted`,
-                  ),
-                )
-                .catch((error: unknown) => {
-                  const code =
-                    error instanceof DOMException ? error.name : "";
-                  if (code === "NotAllowedError")
-                    notify("Allow write access to delete files, or try again.");
-                  else notify("Couldn’t delete the file. Check folder access.");
-                  close();
-                });
-            }}
-          >
-            Delete forever
-          </button>
-        )}
         <button
-          className={disk ? "secondary" : "action"}
+          className="action danger"
           onClick={() => {
-            void forgetSongs(sheet.ids).then((n) =>
-              done(
-                n === 1
-                  ? "Song removed from library"
-                  : `${n.toLocaleString()} songs removed`,
-              ),
-            );
+            const run = disk ? destroySongs(sheet.ids) : forgetSongs(sheet.ids).then((n) => ({ erased: n }));
+            void run
+              .then(({ erased }) =>
+                done(
+                  erased === 1
+                    ? "Song deleted forever"
+                    : `${erased.toLocaleString()} songs deleted forever`,
+                ),
+              )
+              .catch((error: unknown) => {
+                const code = error instanceof DOMException ? error.name : "";
+                if (code === "NotAllowedError")
+                  notify("Allow write access to delete files, or try again.");
+                else notify("Couldn’t delete the file. Check folder access.");
+                close();
+              });
           }}
         >
-          {disk ? "Remove from library only" : "Remove from library"}
+          Delete forever
         </button>
+        {disk && (
+          <button
+            className="secondary"
+            onClick={() => {
+              void forgetSongs(sheet.ids).then((n) =>
+                done(
+                  n === 1
+                    ? "Song removed from library"
+                    : `${n.toLocaleString()} songs removed`,
+                ),
+              );
+            }}
+          >
+            Remove from library only
+          </button>
+        )}
       </Dialog>
     );
   }

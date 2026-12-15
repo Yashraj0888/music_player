@@ -296,10 +296,17 @@ export function Now({
 }: Props & { more: () => void }) {
   const drag = useRef<{ x: number; y: number; art: boolean }>(null);
   const swiped = useRef(false);
+  const lastTap = useRef(0);
+  const tapTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [burst, setBurst] = useState(0);
   const active = usePlayer((s) => s.playing || s.loading);
   const message = usePlayer((s) => s.message);
   const close = () => expand(false);
   const queue = usePlayer((s) => s.queue);
+  const favour = () => {
+    if (!get().liked.has(track.id)) heart(track.id);
+    setBurst((n) => n + 1);
+  };
   return (
     <Dialog label="Now playing" kind="now" close={close}>
       <div
@@ -372,10 +379,32 @@ export function Now({
           key={track.id}
           aria-label={active ? "Pause record" : "Play record"}
           onClick={(e) => {
-            if (e.detail === 0 || !swiped.current) toggle();
+            if (e.detail === 0 || swiped.current) return;
+            const now = performance.now();
+            if (now - lastTap.current < 320) {
+              clearTimeout(tapTimer.current);
+              lastTap.current = 0;
+              favour();
+              return;
+            }
+            lastTap.current = now;
+            clearTimeout(tapTimer.current);
+            tapTimer.current = setTimeout(() => {
+              if (lastTap.current === now) toggle();
+            }, 280);
           }}
         >
           <Turntable track={track} />
+          {burst > 0 && (
+            <span
+              key={burst}
+              className="like-burst"
+              aria-hidden="true"
+              onAnimationEnd={() => setBurst(0)}
+            >
+              <Heart fill="currentColor" />
+            </span>
+          )}
         </button>
         <div className="controls">
           <div className="track-heading">

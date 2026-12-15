@@ -350,6 +350,9 @@ dialog::backdrop {
 .dialog-content {
   padding: 20px 22px calc(25px + var(--safe));
   overflow-wrap: anywhere;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  max-height: min(90dvh, 760px);
 }
 .dialog-content header {
   margin-bottom: 14px;
@@ -392,6 +395,12 @@ h2 {
 }
 .action.danger {
   background: var(--accent-text);
+}
+.danger-row {
+  color: var(--accent-text) !important;
+}
+.danger-row svg {
+  color: var(--accent-text) !important;
 }
 .settings-label {
   margin: 16px 0 6px !important;
@@ -695,6 +704,38 @@ progress {
   transform: translateX(var(--slide, 0));
   transition: transform 0.12s;
   animation: lift 0.32s;
+}
+.like-burst {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  color: var(--accent);
+  animation: like-pop 720ms ease-out forwards;
+}
+.like-burst svg {
+  width: min(38%, 120px);
+  height: min(38%, 120px);
+  filter: drop-shadow(0 8px 18px var(--shadow));
+}
+@keyframes like-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  28% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+  58% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.35) translateY(-18%);
+  }
 }
 button.art:active:not(:disabled) {
   transform: translateX(var(--slide, 0));

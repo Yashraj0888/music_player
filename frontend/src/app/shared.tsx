@@ -36,7 +36,7 @@ export function Brand() {
           />
         ))}
       </svg>
-      Let's Play
+      Let&apos;s Play
     </div>
   );
 }

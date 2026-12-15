@@ -14,6 +14,7 @@ import {
   Plus,
   Search,
   Shuffle,
+  Trash2,
 } from "lucide-react";
 import { AppHeader, Notice, Scan, Welcome } from "./shared";
 import {
@@ -231,6 +232,21 @@ function Browser({
           >
             <Shuffle />
           </button>
+          {!isQueue && (
+            <button
+              className="icon"
+              onClick={() =>
+                show({
+                  kind: "Pick delete",
+                  ids: ids.filter((id) => tracks.has(id)),
+                })
+              }
+              aria-label="Delete songs"
+              title="Delete songs"
+            >
+              <Trash2 />
+            </button>
+          )}
         </>
       )}
       {group?.list && (
@@ -359,6 +375,21 @@ function Browser({
                     : playList(ids, i)
                 }
                 more={() => options(id, i)}
+                onSwipeDelete={
+                  tracks.has(id)
+                    ? () =>
+                        show({
+                          kind: "Delete songs",
+                          ids: [id],
+                          name: tracks.get(id)?.title ?? id,
+                        })
+                    : undefined
+                }
+                onSwipePlaylist={
+                  tracks.has(id)
+                    ? () => show({ kind: "Add to playlist", ids: [id] })
+                    : undefined
+                }
               />
             );
           }}

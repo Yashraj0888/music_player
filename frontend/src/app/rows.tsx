@@ -7,14 +7,19 @@ import {
   GripVertical,
   Heart,
   ListMusic,
+  ListPlus,
   Music2,
   Disc3,
+  Trash2,
 } from "lucide-react";
 import { fold, type Track } from "../model";
 import type { Group } from "../catalogue";
 import { usePlayer } from "../store";
 import { Cover } from "./shared";
 import { Like } from "./deck";
+
+const swipeMax = 108;
+const swipeCommit = 64;
 
 const cozy = 84;
 const tight = 68;
@@ -183,6 +188,8 @@ type SongProps = {
   total: number;
   move?: (i: number, j: number) => void;
   showAlbum?: boolean;
+  onSwipeDelete?: () => void;
+  onSwipePlaylist?: () => void;
 };
 export function Song({
   id,
@@ -195,15 +202,56 @@ export function Song({
   total,
   move,
   showAlbum = false,
+  onSwipeDelete,
+  onSwipePlaylist,
 }: SongProps) {
   const liked = usePlayer((s) => s.liked.has(id));
-  return (
+  const swipe = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    axis?: "x" | "y";
+  } | null>(null);
+  const shiftRef = useRef(0);
+  const [shift, setShift] = useState(0);
+  const [snapping, setSnapping] = useState(false);
+  const skipped = useRef(false);
+  const canSwipe = Boolean(track && (onSwipeDelete || onSwipePlaylist));
+  const pull = (value: number) => {
+    shiftRef.current = value;
+    setShift(value);
+  };
+
+  const finishSwipe = (value: number) => {
+    setSnapping(true);
+    if (value <= -swipeCommit && onSwipeDelete) {
+      pull(-swipeMax);
+      window.setTimeout(() => {
+        pull(0);
+        onSwipeDelete();
+      }, 140);
+    } else if (value >= swipeCommit && onSwipePlaylist) {
+      pull(swipeMax);
+      window.setTimeout(() => {
+        pull(0);
+        onSwipePlaylist();
+      }, 140);
+    } else pull(0);
+  };
+
+  const front = (
     <>
       {move && <Handle index={index} total={total} move={move} />}
       <button
         className="details"
         disabled={!track}
-        onClick={play}
+        onClick={() => {
+          if (skipped.current) {
+            skipped.current = false;
+            return;
+          }
+          play();
+        }}
         aria-current={active ? "true" : undefined}
       >
         {track ? (
@@ -246,6 +294,65 @@ export function Song({
         <Ellipsis />
       </button>
     </>
+  );
+
+  if (!canSwipe) return front;
+
+  return (
+    <div className="swipe">
+      <div className="swipe-behind" aria-hidden="true">
+        <span className="swipe-playlist">
+          <ListPlus /> Playlist
+        </span>
+        <span className="swipe-delete">
+          Delete <Trash2 />
+        </span>
+      </div>
+      <div
+        className={`swipe-front${snapping ? " snap" : ""}`}
+        style={{ transform: `translate3d(${shift}px,0,0)` }}
+        onTransitionEnd={() => setSnapping(false)}
+        onPointerDown={(e) => {
+          if (e.button !== 0 || !e.isPrimary) return;
+          if ((e.target as Element).closest(".handle,.more,button.icon"))
+            return;
+          setSnapping(false);
+          swipe.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+          skipped.current = false;
+        }}
+        onPointerMove={(e) => {
+          const start = swipe.current;
+          if (!start || start.id !== e.pointerId) return;
+          const dx = e.clientX - start.x;
+          const dy = e.clientY - start.y;
+          if (!start.axis) {
+            if (Math.hypot(dx, dy) < 8) return;
+            start.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+            if (start.axis === "x")
+              e.currentTarget.setPointerCapture(e.pointerId);
+          }
+          if (start.axis !== "x") return;
+          e.preventDefault();
+          skipped.current = true;
+          const min = onSwipeDelete ? -swipeMax : 0;
+          const max = onSwipePlaylist ? swipeMax : 0;
+          pull(Math.min(max, Math.max(min, dx)));
+        }}
+        onPointerUp={(e) => {
+          const start = swipe.current;
+          if (!start || start.id !== e.pointerId) return;
+          swipe.current = null;
+          if (start.axis === "x") finishSwipe(shiftRef.current);
+          else pull(0);
+        }}
+        onPointerCancel={() => {
+          swipe.current = null;
+          pull(0);
+        }}
+      >
+        {front}
+      </div>
+    </div>
   );
 }
 export function GroupRow({
