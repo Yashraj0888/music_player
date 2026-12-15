@@ -299,7 +299,7 @@ export function Song({
   if (!canSwipe) return front;
 
   return (
-    <div className="swipe">
+    <div className={`swipe${shift ? " revealing" : ""}`}>
       <div className="swipe-behind" aria-hidden="true">
         <span className="swipe-playlist">
           <ListPlus /> Playlist

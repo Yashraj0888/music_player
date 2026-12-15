@@ -99,34 +99,29 @@ export async function forgetSongs(ids: string[]) {
   }
   return gone.size;
 }
-/** Remove songs from Vinyl and, when a folder handle allows, delete the files on disk. */
+/** Remove songs from the library and, when allowed, delete the files on disk. */
 export async function destroySongs(ids: string[]) {
   const wanted = ids.filter((id) => get().tracks.has(id));
   if (!wanted.length) return { removed: 0, erased: 0 };
   const handle = get().root?.handle;
-  if (!handle) {
-    return { removed: await forgetSongs(wanted), erased: 0 };
-  }
-  if (!(await grantWrite(handle)))
-    throw new DOMException(
-      "Write access is required to delete files.",
-      "NotAllowedError",
-    );
-  const erased: string[] = [];
-  for (const id of wanted) {
-    try {
-      await eraseFromDisk(handle, id);
-      erased.push(id);
-    } catch {
-      /* Keep the track indexed if the file could not be removed. */
+  let erased = 0;
+  if (handle) {
+    if (!(await grantWrite(handle)))
+      throw new DOMException(
+        "Write access is required to delete files.",
+        "NotAllowedError",
+      );
+    for (const id of wanted) {
+      try {
+        await eraseFromDisk(handle, id);
+        erased++;
+      } catch {
+        /* File may remain on disk; still drop it from the library below. */
+      }
     }
   }
-  if (!erased.length)
-    throw new DOMException(
-      "Couldn’t delete the file on this device.",
-      "NotReadableError",
-    );
-  return { removed: await forgetSongs(erased), erased: erased.length };
+  const removed = await forgetSongs(wanted);
+  return { removed, erased };
 }
 
 function accessError(error: unknown) {

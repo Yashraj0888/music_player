@@ -714,20 +714,42 @@ export function Sheets({
         <button
           className="action danger"
           onClick={() => {
-            const run = disk ? destroySongs(sheet.ids) : forgetSongs(sheet.ids).then((n) => ({ erased: n }));
-            void run
-              .then(({ erased }) =>
+            void destroySongs(sheet.ids)
+              .then(({ removed, erased }) => {
+                if (!removed) {
+                  notify("Song was already gone.");
+                  close();
+                  return;
+                }
+                if (disk && erased < removed) {
+                  done(
+                    erased === 0
+                      ? removed === 1
+                        ? "Removed from library. File may still be on disk."
+                        : `Removed ${removed.toLocaleString()} from library. Some files may remain on disk.`
+                      : `Deleted ${erased.toLocaleString()} file${erased === 1 ? "" : "s"}; removed ${removed.toLocaleString()} from library.`,
+                  );
+                  return;
+                }
                 done(
-                  erased === 1
+                  removed === 1
                     ? "Song deleted forever"
-                    : `${erased.toLocaleString()} songs deleted forever`,
-                ),
-              )
+                    : `${removed.toLocaleString()} songs deleted forever`,
+                );
+              })
               .catch((error: unknown) => {
                 const code = error instanceof DOMException ? error.name : "";
-                if (code === "NotAllowedError")
-                  notify("Allow write access to delete files, or try again.");
-                else notify("Couldn’t delete the file. Check folder access.");
+                if (code === "NotAllowedError") {
+                  void forgetSongs(sheet.ids).then((n) =>
+                    done(
+                      n === 1
+                        ? "Removed from library (no disk permission)"
+                        : `Removed ${n.toLocaleString()} from library (no disk permission)`,
+                    ),
+                  );
+                  return;
+                }
+                notify("Couldn’t delete. Check folder access and try again.");
                 close();
               });
           }}

@@ -512,10 +512,17 @@ dialog,
   display: flex;
   align-items: stretch;
   pointer-events: none;
+  opacity: 0;
+}
+.swipe.revealing .swipe-behind {
+  opacity: 1;
 }
 .swipe-playlist,
 .swipe-delete {
-  flex: 1;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 108px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -524,10 +531,12 @@ dialog,
   padding-inline: 18px;
 }
 .swipe-playlist {
+  left: 0;
   justify-content: flex-start;
   background: color-mix(in srgb, var(--accent) 82%, #2f6b4f);
 }
 .swipe-delete {
+  right: 0;
   justify-content: flex-end;
   background: var(--accent-text);
 }
@@ -545,6 +554,7 @@ dialog,
   background: var(--background);
   touch-action: pan-y;
   will-change: transform;
+  border-radius: inherit;
 }
 .swipe-front.snap {
   transition: transform 160ms ease-out;
