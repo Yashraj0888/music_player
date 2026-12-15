@@ -43,6 +43,7 @@ export type Sheet =
   | { kind: "Add to playlist" | "New playlist"; ids: string[] }
   | { kind: "Rename playlist" | "Delete playlist"; list: Playlist }
   | { kind: "Pick songs"; list: Playlist }
+  | { kind: "Pick delete"; ids?: string[] }
   | { kind: "Delete songs"; ids: string[]; name: string }
   | { kind: "How it works" | "Settings" };
 
@@ -67,30 +68,42 @@ async function restore(file: File) {
   }
 }
 
-function PickSongs({
-  list,
+function SongChecklist({
+  title,
+  note,
+  pool,
+  locked,
+  actionLabel,
+  idleLabel,
+  danger,
+  onConfirm,
   close,
-  done,
 }: {
-  list: Playlist;
+  title: string;
+  note: string;
+  pool: string[];
+  locked?: Set<string>;
+  actionLabel: (n: number) => string;
+  idleLabel: string;
+  danger?: boolean;
+  onConfirm: (ids: string[]) => void;
   close: () => void;
-  done: (message: string) => void;
 }) {
   const tracks = usePlayer((s) => s.tracks);
-  const current = usePlayer(
-    (s) => s.collection.lists.find((l) => l.id === list.id)?.ids ?? list.ids,
-  );
-  const owned = useMemo(() => new Set(current), [current]);
   const [query, search] = useState("");
   const [picked, pick] = useState(() => new Set<string>());
   const term = useDeferredValue(query);
-  const sorted = useMemo(() => alphabetical(tracks), [tracks]);
-  const results = useMemo(
-    () => filter(sorted, term).map((t) => t.id),
-    [sorted, term],
-  );
+  const catalog = useMemo(() => {
+    const list = pool.length
+      ? pool.flatMap((id) => {
+          const track = tracks.get(id);
+          return track ? [track] : [];
+        })
+      : alphabetical(tracks);
+    return filter(list, term).map((t) => t.id);
+  }, [pool, tracks, term]);
   const toggle = (id: string) => {
-    if (owned.has(id)) return;
+    if (locked?.has(id)) return;
     pick((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
@@ -100,16 +113,14 @@ function PickSongs({
   };
   const selected = picked.size;
   return (
-    <Dialog label={`Add songs · ${list.name}`} close={close} kind="picker">
+    <Dialog label={title} close={close} kind="picker">
       <header>
-        <h2>Add songs</h2>
+        <h2>{title}</h2>
         <button className="icon" aria-label="Close" onClick={close}>
           <X />
         </button>
       </header>
-      <p className="picker-note">
-        Choose songs for “{list.name}”. Already added tracks stay checked.
-      </p>
+      <p className="picker-note">{note}</p>
       <input
         type="search"
         className="text"
@@ -119,16 +130,16 @@ function PickSongs({
         value={query}
         onChange={(e) => search(e.target.value)}
       />
-      {results.length ? (
+      {catalog.length ? (
         <div className="pick-list">
           <Windowed
             key={term}
-            count={results.length}
+            count={catalog.length}
             render={(i) => {
-              const id = results[i];
+              const id = catalog[i];
               const track = tracks.get(id);
               if (!track) return null;
-              const saved = owned.has(id);
+              const saved = locked?.has(id) ?? false;
               const on = saved || picked.has(id);
               return (
                 <label className="pick-row">
@@ -139,8 +150,8 @@ function PickSongs({
                     onChange={() => toggle(id)}
                     aria-label={
                       saved
-                        ? `${track.title} already in playlist`
-                        : `Add ${track.title}`
+                        ? `${track.title} already selected`
+                        : `Select ${track.title}`
                     }
                   />
                   <Cover track={track} />
@@ -161,22 +172,90 @@ function PickSongs({
         </p>
       )}
       <button
-        className="action"
+        className={danger ? "action danger" : "action"}
         disabled={!selected}
-        onClick={() => {
-          updateList({ type: "add", id: list.id, ids: [...picked] });
-          done(
-            selected === 1
-              ? "Song added to playlist"
-              : `${selected.toLocaleString()} songs added`,
-          );
-        }}
+        onClick={() => onConfirm([...picked])}
       >
-        {selected
-          ? `Add ${selected.toLocaleString()} ${selected === 1 ? "song" : "songs"}`
-          : "Add songs"}
+        {selected ? actionLabel(selected) : idleLabel}
       </button>
     </Dialog>
+  );
+}
+
+function PickSongs({
+  list,
+  close,
+  done,
+}: {
+  list: Playlist;
+  close: () => void;
+  done: (message: string) => void;
+}) {
+  const current = usePlayer(
+    (s) => s.collection.lists.find((l) => l.id === list.id)?.ids ?? list.ids,
+  );
+  const owned = useMemo(() => new Set(current), [current]);
+  return (
+    <SongChecklist
+      title="Add songs"
+      note={`Choose songs for “${list.name}”. Already added tracks stay checked.`}
+      pool={[]}
+      locked={owned}
+      idleLabel="Add songs"
+      actionLabel={(n) =>
+        `Add ${n.toLocaleString()} ${n === 1 ? "song" : "songs"}`
+      }
+      close={close}
+      onConfirm={(ids) => {
+        updateList({ type: "add", id: list.id, ids });
+        done(
+          ids.length === 1
+            ? "Song added to playlist"
+            : `${ids.length.toLocaleString()} songs added`,
+        );
+      }}
+    />
+  );
+}
+
+function PickDelete({
+  ids,
+  close,
+  change,
+}: {
+  ids?: string[];
+  close: () => void;
+  change: (next?: Sheet) => void;
+}) {
+  const disk = canEraseDisk();
+  return (
+    <SongChecklist
+      title={disk ? "Delete forever" : "Remove songs"}
+      note={
+        disk
+          ? "Check the songs to erase from this device. You’ll confirm before anything is deleted."
+          : "Check songs to remove from Nightpress. Choose a music folder to erase files from disk."
+      }
+      pool={ids ?? []}
+      idleLabel={disk ? "Delete forever" : "Remove from library"}
+      danger
+      actionLabel={(n) =>
+        disk
+          ? `Delete ${n.toLocaleString()} forever`
+          : `Remove ${n.toLocaleString()}`
+      }
+      close={close}
+      onConfirm={(picked) =>
+        change({
+          kind: "Delete songs",
+          ids: picked,
+          name:
+            picked.length === 1
+              ? (get().tracks.get(picked[0])?.title ?? "Song")
+              : `${picked.length} songs`,
+        })
+      }
+    />
   );
 }
 
@@ -249,6 +328,10 @@ export function Sheets({
         {root && (
           <>
             <hr />
+            <button onClick={() => change({ kind: "Pick delete" })}>
+              <Trash2 />
+              Delete songs…
+            </button>
             <p>
               Back up playlists and favourites before clearing site data.
               Imports add new playlists.
@@ -328,6 +411,14 @@ export function Sheets({
               <ListPlus />
               Add to playlist
             </button>
+            {!song && ids.length > 1 && (
+              <button
+                onClick={() => change({ kind: "Pick delete", ids })}
+              >
+                <Trash2 />
+                Delete songs…
+              </button>
+            )}
           </>
         )}
         {listId && (
@@ -440,6 +531,10 @@ export function Sheets({
     );
   if (sheet.kind === "Pick songs")
     return <PickSongs list={sheet.list} close={close} done={done} />;
+  if (sheet.kind === "Pick delete")
+    return (
+      <PickDelete ids={sheet.ids} close={close} change={change} />
+    );
   if (sheet.kind === "Delete playlist")
     return (
       <Dialog label={sheet.kind} close={close}>

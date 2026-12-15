@@ -875,6 +875,10 @@ h2 {
   opacity: 0.45;
   cursor: not-allowed;
 }
+.action.danger {
+  background: #c44b2f;
+  color: #fff4ef;
+}
 dialog.picker {
   width: min(100%, 520px);
   height: min(92dvh, 760px);

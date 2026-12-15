@@ -77,7 +77,8 @@ USB Android tip: `adb reverse tcp:3000 tcp:3000`, then open `http://localhost:30
 ## Using the player
 
 - **Library** — Songs / Artists / Albums / Genres / Folders / Mixes (Favourites, recently added & played, most played, decades, and more).
-- **Song menus** — Play next, queue, add to playlist, remove from playlist/queue, **Delete forever** (erases the file when the library folder has write access), or remove from the Nightpress index only.
+- **Song menus** — Play next, queue, add to playlist, remove from playlist/queue, or delete one song forever.
+- **Multi-delete** — Trash icon in the library tools (or Settings → Delete songs…) opens a checkbox list; confirm to erase the selected files from this device when the folder has write access.
 - **Playlists** — New → name → pick songs with checkboxes. **Add songs** on an open playlist does the same.
 - **Queue** — Drag or ↑/↓ on the grip to reorder. Clear queue keeps the current track.
 - **Now Playing** — Vinyl + tonearm; sideways swipe skips; down swipe minimises; waveform seeks.

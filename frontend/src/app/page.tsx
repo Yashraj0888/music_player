@@ -15,6 +15,7 @@ import {
   Search,
   Settings2,
   Shuffle,
+  Trash2,
 } from "lucide-react";
 import { Brand, Notice, Scan, Welcome } from "./shared";
 import { Mini, Now } from "./deck";
@@ -256,6 +257,18 @@ function Browser({ show }: { show: (sheet: Sheet) => void }) {
               aria-label="Shuffle all"
             >
               <Shuffle />
+            </button>
+            <button
+              className="icon"
+              aria-label="Delete songs"
+              onClick={() =>
+                show({
+                  kind: "Pick delete",
+                  ids: group || tab === "Search" ? ids : undefined,
+                })
+              }
+            >
+              <Trash2 />
             </button>
             {group?.list && (
               <button
