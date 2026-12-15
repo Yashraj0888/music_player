@@ -7,6 +7,7 @@ import {
 } from "react";
 import {
   ChevronDown,
+  ChevronUp,
   Ellipsis,
   Heart,
   ListMusic,
@@ -151,6 +152,12 @@ function Progress({ track, full = false }: { track: Track; full?: boolean }) {
         <div style={{ transform: `scaleX(${fraction})` }} />
       </div>
     );
+  function draggedTime(x: number, width: number) {
+    const start = drag.current;
+    if (!start || !width) return time;
+    const delta = ((start.x - x) * duration) / (2 * width);
+    return Math.max(0, Math.min(duration, start.time + delta));
+  }
   return (
     <div className="scrubber">
       <div
@@ -162,21 +169,17 @@ function Progress({ track, full = false }: { track: Track; full?: boolean }) {
         }}
         onPointerMove={(e) => {
           if (!drag.current) return;
-          const distance =
-            (drag.current.x - e.clientX) / (2 * e.currentTarget.clientWidth);
-          display(
-            Math.max(
-              0,
-              Math.min(duration, drag.current.time + distance * duration),
-            ),
-          );
+          display(draggedTime(e.clientX, e.currentTarget.clientWidth));
         }}
         onPointerUp={(e) => {
           if (!drag.current) return;
           if (Math.abs(e.clientX - drag.current.x) < 4) {
             const rect = e.currentTarget.getBoundingClientRect();
             seek(((e.clientX - rect.left) * duration) / rect.width);
-          } else seek(preview ?? time);
+          } else {
+            // A fast swipe can end before React paints the last preview.
+            seek(draggedTime(e.clientX, e.currentTarget.clientWidth));
+          }
           drag.current = null;
           display(undefined);
         }}
@@ -224,11 +227,7 @@ type Props = {
 };
 export function Mini({ track, expand, openQueue }: Props) {
   return (
-    <section
-      className="mini"
-      aria-label="Mini player"
-      style={{ "--art": hue(track) } as CSSProperties}
-    >
+    <section className="mini" aria-label="Mini player">
       <Progress track={track} />
       <button
         className="details"
@@ -236,6 +235,7 @@ export function Mini({ track, expand, openQueue }: Props) {
         title="Open Now Playing"
         onClick={() => expand(true)}
       >
+        <ChevronUp className="expand" />
         <Cover track={track} />
         <span className="labels">
           <strong>{track.title}</strong>
@@ -269,7 +269,7 @@ function Turntable({ track }: { track: Track }) {
   }, [track]);
   return (
     <span className="turntable" aria-hidden="true" data-spinning={playing}>
-      <span className="platter">
+      <span className="Let's Play">
         <span className="pressing">
           <canvas
             ref={canvas}

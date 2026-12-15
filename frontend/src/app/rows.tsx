@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode, type CSSProperties } from "react";
 import {
   AudioLines,
   ChevronRight,
@@ -10,31 +10,60 @@ import {
   Music2,
   Disc3,
 } from "lucide-react";
-import { clock, fold, type Track } from "../model";
+import { fold, type Track } from "../model";
 import type { Group } from "../catalogue";
 import { usePlayer } from "../store";
 import { Cover } from "./shared";
 import { Like } from "./deck";
 
-const height = 72;
+const cozy = 84;
+const tight = 68;
 export function Windowed({
   count,
   render,
+  compact = false,
+  before,
+  empty,
 }: {
   count: number;
   render: (index: number) => ReactNode;
+  compact?: boolean;
+  before?: ReactNode;
+  empty?: ReactNode;
 }) {
-  const [top, scroll] = useState(0);
-  const start = Math.max(0, Math.min(count - 45, Math.floor(top / height) - 7));
+  const height = compact ? tight : cozy;
+  const rows = useRef<HTMLDivElement>(null);
+  const [first, scroll] = useState(0);
+  const start = Math.max(0, Math.min(count - 45, first));
   return (
     <div
       className="window"
       tabIndex={0}
       aria-label="Library entries"
       role="region"
-      onScroll={(e) => scroll(e.currentTarget.scrollTop)}
+      style={{ "--row-height": `${height}px` } as CSSProperties}
+      onScroll={(e) => {
+        // The library hero scrolls with the list, but isn't a virtual row.
+        const offset = rows.current?.offsetTop ?? 0;
+        scroll(
+          Math.max(
+            0,
+            Math.floor((e.currentTarget.scrollTop - offset) / height) - 7,
+          ),
+        );
+      }}
     >
-      <div style={{ height: count * height, paddingTop: start * height }}>
+      {before}
+      <div
+        ref={rows}
+        className="entries"
+        style={
+          count
+            ? { height: count * height, paddingTop: start * height }
+            : undefined
+        }
+      >
+        {!count && empty}
         {Array.from({ length: Math.min(45, count - start) }, (_, i) => (
           <div className="row" key={start + i}>
             {render(start + i)}
@@ -85,6 +114,7 @@ function Handle({
 }) {
   const drag = useRef<number>(null);
   const [offset, preview] = useState(0);
+  const [step, setStep] = useState(cozy);
   return (
     <button
       className="icon handle"
@@ -105,6 +135,7 @@ function Handle({
         }
       }}
       onPointerDown={(e) => {
+        setStep(e.currentTarget.closest(".row")!.clientHeight);
         drag.current = e.clientY;
         e.currentTarget.setPointerCapture(e.pointerId);
       }}
@@ -112,14 +143,14 @@ function Handle({
         if (drag.current !== null)
           preview(
             Math.min(
-              (total - index - 1) * height,
-              Math.max(-index * height, e.clientY - drag.current),
+              (total - index - 1) * step,
+              Math.max(-index * step, e.clientY - drag.current),
             ),
           );
       }}
       onPointerUp={() => {
         if (drag.current !== null)
-          move(index, index + Math.round(offset / height));
+          move(index, index + Math.round(offset / step));
         drag.current = null;
         preview(0);
       }}
@@ -134,7 +165,7 @@ function Handle({
           className="dragging"
           style={{ transform: `translateY(${offset}px)` }}
         >
-          Move to {index + Math.round(offset / height) + 1}
+          Move to {index + Math.round(offset / step) + 1}
         </span>
       )}
     </button>
@@ -151,6 +182,7 @@ type SongProps = {
   index: number;
   total: number;
   move?: (i: number, j: number) => void;
+  showAlbum?: boolean;
 };
 export function Song({
   id,
@@ -162,7 +194,9 @@ export function Song({
   index,
   total,
   move,
+  showAlbum = false,
 }: SongProps) {
+  const liked = usePlayer((s) => s.liked.has(id));
   return (
     <>
       {move && <Handle index={index} total={total} move={move} />}
@@ -188,10 +222,14 @@ export function Song({
           </strong>
           <span>
             {track ? (
-              <>
-                <Highlight label={track.artist} query={query} /> ·{" "}
-                <Highlight label={track.album} query={query} />
-              </>
+              showAlbum ? (
+                <>
+                  <Highlight label={track.artist} query={query} /> ·{" "}
+                  <Highlight label={track.album} query={query} />
+                </>
+              ) : (
+                <Highlight label={track.artist} query={query} />
+              )
             ) : (
               "Unavailable"
             )}
@@ -199,14 +237,9 @@ export function Song({
         </span>
         {active && <AudioLines className="active-icon" />}
       </button>
-      {track && (
-        <span className="length">
-          {track.duration ? clock(track.duration) : "–:––"}
-        </span>
-      )}
-      <Like id={id} />
+      {(query || liked) && <Like id={id} />}
       <button
-        className="icon"
+        className="icon more"
         aria-label={`Options for ${track?.title ?? id}`}
         onClick={more}
       >

@@ -117,3 +117,7 @@ export async function eraseTracks(ids: string[]) {
     ...ids.flatMap((id) => [tracks.delete(id), stats.delete(id)]),
   ]);
 }
+export async function clearStats() {
+  const tx = (await db()).transaction("stats", "readwrite");
+  await Promise.all([tx.done, tx.store.clear()]);
+}

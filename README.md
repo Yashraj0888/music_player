@@ -1,16 +1,16 @@
-# Nightpress
+# Vinyl
 
 <p align="center">
-  <img src="docs/screenshots/icon.png" alt="Nightpress icon" width="72" height="72" />
+  <img src="docs/screenshots/icon.png" alt="Vinyl icon" width="72" height="72" />
 </p>
 
 **Your music, right here.** A local-first music PWA — open it on the device that holds the files. Nothing is uploaded. No accounts, sync, or cloud library.
 
 <p align="center">
-  <img src="docs/screenshots/welcome.png" alt="Nightpress welcome screen with sleeve and vinyl" width="920" />
+  <img src="docs/screenshots/welcome.png" alt="Vinyl welcome screen with sleeve and record" width="920" />
 </p>
 
-Nightpress indexes a folder on this device, plays through the browser, and keeps playlists and favourites in IndexedDB. The optional Java service is only a health probe — the player never needs it.
+Vinyl indexes a folder on this device, plays through the browser, and keeps playlists and favourites in IndexedDB. The optional Java service is only a health probe — the player never needs it.
 
 ---
 
@@ -30,7 +30,7 @@ Browse Songs, Artists, Albums, Genres, Folders, and Mixes. Search, playlists, an
 
 ### Now Playing — vinyl deck
 
-Tap the mini player for a spinning record with album art on the centre label and a tonearm that tracks progress. Swipe the platter to skip, swipe down to close, or scrub the waveform under the orange needle. The same vinyl still goes to Media Session / lock screen artwork.
+Tap the mini player for a spinning record with album art on the centre label and a tonearm that tracks progress. Swipe the Let's Play to skip, swipe down to close, or scrub the waveform under the orange needle. The same vinyl still goes to Media Session / lock screen artwork.
 
 <p align="center">
   <img src="docs/screenshots/vinyl.png" alt="Now Playing vinyl with embedded album art on the label" width="360" />
@@ -78,7 +78,8 @@ USB Android tip: `adb reverse tcp:3000 tcp:3000`, then open `http://localhost:30
 
 - **Library** — Songs / Artists / Albums / Genres / Folders / Mixes (Favourites, recently added & played, most played, decades, and more).
 - **Song menus** — Play next, queue, add to playlist, remove from playlist/queue, or delete one song forever.
-- **Multi-delete** — Trash icon in the library tools (or Settings → Delete songs…) opens a checkbox list; confirm to erase the selected files from this device when the folder has write access.
+- **Settings** — theme, compact list, album line, reduce motion, default repeat, preload, keep-awake while playing, delete songs, clear history/queue, export/import playlists.
+- **Multi-delete** — Settings → Delete songs… opens a checkbox list; confirm to erase selected files when the folder has write access.
 - **Playlists** — New → name → pick songs with checkboxes. **Add songs** on an open playlist does the same.
 - **Queue** — Drag or ↑/↓ on the grip to reorder. Clear queue keeps the current track.
 - **Now Playing** — Vinyl + tonearm; sideways swipe skips; down swipe minimises; waveform seeks.
@@ -100,8 +101,8 @@ java -jar target/music-player-backend.jar
 `curl.exe http://127.0.0.1:8080/api/health` → `{"status":"UP"}`. Optional env: `PORT`, `SERVER_ADDRESS`, `CORS_ALLOWED_ORIGINS`. Docker:
 
 ```powershell
-docker build -t nightpress-health ./backend
-docker run --rm -p 127.0.0.1:8080:8080 nightpress-health
+docker build -t vinyl-health ./backend
+docker run --rm -p 127.0.0.1:8080:8080 vinyl-health
 ```
 
 ---
@@ -110,7 +111,7 @@ docker run --rm -p 127.0.0.1:8080:8080 nightpress-health
 
 | Layer | Choice |
 | --- | --- |
-| UI | Next.js 16 App Router, React 19, plain CSS (DM Sans + IBM Plex Mono) |
+| UI | Next.js 16 App Router, React 19, plain CSS (Cormorant Garamond + Quicksand), light/dark themes |
 | State | Zustand — timeline updates without re-rendering the catalogue |
 | Library | File System Access / folder input → workers + `music-metadata` |
 | Storage | IndexedDB via `idb` (tracks, covers, stats, playlists) |

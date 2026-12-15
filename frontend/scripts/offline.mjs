@@ -26,14 +26,12 @@ self.addEventListener("fetch",event=>{
   const req=event.request,url=new URL(req.url);
   if(req.method!=="GET"||url.origin!==self.location.origin||url.protocol==="blob:")return;
   const path=url.pathname;
-  // Always take the network for the document so a new build is not trapped behind the old shell.
-  if(req.mode==="navigate"||path==="/"){
-    event.respondWith(fetch(req).then(response=>{
-      if(response.ok)caches.open(CACHE).then(cache=>cache.put("/",response.clone()));
-      return response;
-    }).catch(()=>caches.open(CACHE).then(cache=>cache.match("/"))));
+  // Keep the offline document paired with the CSS, room art and JS from its build.
+  if(req.mode==="navigate"){
+    event.respondWith(fetch(req).catch(()=>caches.open(CACHE).then(cache=>cache.match("/"))));
     return;
   }
+  if(path==="/")return;
   if(shell.includes(path))event.respondWith(caches.open(CACHE).then(cache=>cache.match(path)).then(hit=>hit||fetch(req)));
 });
 `,

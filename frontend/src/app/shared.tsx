@@ -9,6 +9,9 @@ import {
   CircleHelp,
   FolderOpen,
   LockKeyhole,
+  Moon,
+  Settings2,
+  Sun,
   X,
   AudioLines,
   ChevronRight,
@@ -17,7 +20,8 @@ import type { Track } from "../model";
 import { db } from "../storage";
 import { usePlayer, set } from "../store";
 import { cancelScan, choose } from "../library";
-import { hash, hue } from "../vinyl";
+import { hash } from "../vinyl";
+import type { Theme } from "../theme";
 
 export function Brand() {
   return (
@@ -32,26 +36,78 @@ export function Brand() {
           />
         ))}
       </svg>
-      Nightpress
+      Let's Play
     </div>
   );
 }
-export function Welcome({ help }: { help: () => void }) {
+type HeaderProps = {
+  theme: Theme;
+  flipTheme: () => void;
+  settings: () => void;
+  help?: boolean;
+  children?: ReactNode;
+};
+
+export function AppHeader({
+  settings,
+  theme,
+  flipTheme,
+  help,
+  children,
+}: HeaderProps) {
+  const label =
+    theme === "light" ? "Switch to dark mode" : "Switch to light mode";
+  return (
+    <header className="app-bar">
+      <Brand />
+      {children}
+      <div className="header-actions">
+        <button
+          className="icon"
+          aria-label={label}
+          title={label}
+          onClick={flipTheme}
+        >
+          {theme === "light" ? <Moon /> : <Sun />}
+        </button>
+        <button
+          className="icon"
+          onClick={settings}
+          aria-label={help ? "How it works" : "Settings"}
+        >
+          {help ? <CircleHelp /> : <Settings2 />}
+        </button>
+      </div>
+    </header>
+  );
+}
+
+export function AmbientRoom() {
+  return (
+    <div className="room" aria-hidden="true">
+      <div className="midnight" />
+      <div className="lamplight" />
+    </div>
+  );
+}
+
+export function Welcome({
+  help,
+  theme,
+  flipTheme,
+}: {
+  help: () => void;
+  theme: Theme;
+  flipTheme: () => void;
+}) {
   const ready = usePlayer((s) => s.ready);
   const warning = usePlayer((s) => s.warning);
   return (
     <main className="welcome">
-      <header>
-        <Brand />
-        <button className="help" onClick={help} aria-label="How it works">
-          <CircleHelp size={19} />
-          <span>How it works</span>
-        </button>
-      </header>
+      <AppHeader theme={theme} flipTheme={flipTheme} settings={help} help />
       <div className="intro">
-        <div className="press" aria-hidden="true">
-          <div className="vinyl" />
-          <div className="sleeve" />
+        <div className="welcome-art">
+          <AmbientRoom />
         </div>
         <div className="copy">
           <div className="eyebrow">
@@ -173,16 +229,56 @@ export function Notice() {
   ) : null;
 }
 
-function print(seed: number) {
-  const at = `${10 + (seed % 80)}% ${10 + (Math.floor(seed / 93) % 80)}%`;
-  const rotation = seed % 360;
-  const patterns = [
-    `repeating-radial-gradient(circle at ${at},transparent 0 4%,#181817 4.2% 6%,transparent 6.1% 8%)`,
-    `radial-gradient(circle at ${at},#ffe4b3 0 16%,transparent 16.25%),repeating-linear-gradient(${rotation}deg,transparent 0 7%,#181817 7.2% 9%)`,
-    `repeating-conic-gradient(from ${rotation}deg at ${at},#181817 0deg 6deg,transparent 6.2deg 15deg)`,
-    `radial-gradient(circle at ${at},transparent 0 23%,#181817 23.3% 40%,transparent 40.4%),linear-gradient(${rotation + 90}deg,transparent 0 45%,#ffe6b0 45.3% 53%,transparent 53.3%)`,
-  ];
-  return `url("/grain.png"),${patterns[Math.floor(seed / 37) % 4]},linear-gradient(${rotation}deg,#141313 0 23%,transparent 23% 70%,#ffebbf 70%)`;
+// Three-colour pocket prints for untagged files only. The same track always
+// gets the same landscape in the library, history, playlists and mini player.
+const inks = [
+  ["#f3c588", "#d6754a", "#71382c"],
+  ["#f3d1ae", "#a98467", "#424635"],
+  ["#374557", "#88676a", "#231f2a"],
+  ["#a7c5bd", "#4e7778", "#223c46"],
+  ["#eaa895", "#b7554b", "#542738"],
+  ["#e4c8a7", "#9d9b70", "#354436"],
+];
+function Sleeve({ seed }: { seed: number }) {
+  const [sky, middle, foreground] = inks[seed % inks.length];
+  const coast = seed % 7 < 3;
+  return (
+    <svg viewBox="0 0 100 100" className="sleeve">
+      <rect width="100" height="100" fill={sky} />
+      <circle
+        cx={25 + (seed % 51)}
+        cy={24 + (seed % 23)}
+        r={12 + (seed % 11)}
+        fill="#ffebbc"
+      />
+      <g transform={seed % 5 < 2 ? "translate(100 0) scale(-1 1)" : undefined}>
+        <path
+          fill={middle}
+          d={
+            coast
+              ? "M0 49H100V100H0Z"
+              : "M0 52L18 33 30 44 45 40 70 63 100 47V100H0Z"
+          }
+        />
+        {coast && (
+          <path d="M23 52h30m-22 4h20m-12 4h23m-6 5h17m-12 5h7" stroke={sky} />
+        )}
+        <path
+          fill={foreground}
+          d={
+            coast
+              ? "M0 32Q26 46 32 67L66 87 100 92V100H0Z"
+              : "M0 92Q33 68 55 66T100 32V100H0Z"
+          }
+        />
+        <path
+          d="M13 22q4-1 6 3 2-5 7-5m2-8q3 0 4 3 1-4 5-4"
+          fill="none"
+          stroke={foreground}
+        />
+      </g>
+    </svg>
+  );
 }
 export function Cover({ track }: { track: Track }) {
   const [blob, show] = useState<{ id: string; url: string }>();
@@ -205,15 +301,13 @@ export function Cover({ track }: { track: Track }) {
       if (url) URL.revokeObjectURL(url);
     };
   }, [id]);
-  const seed = hash(track.artist + track.title);
-  const style: CSSProperties =
+  const style: CSSProperties | undefined =
     blob && blob.id === id
       ? { backgroundImage: `url("${blob.url}")` }
-      : {
-          backgroundColor: hue(track),
-          backgroundImage: print(seed),
-          backgroundBlendMode: "soft-light,normal,normal,normal",
-          backgroundSize: "165px 165px,cover,cover,cover",
-        };
-  return <span className="cover" aria-hidden="true" style={style} />;
+      : undefined;
+  return (
+    <span className="cover" aria-hidden="true" style={style}>
+      {!style && <Sleeve seed={hash(track.artist + track.title)} />}
+    </span>
+  );
 }

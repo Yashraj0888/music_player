@@ -99,7 +99,7 @@ export async function forgetSongs(ids: string[]) {
   }
   return gone.size;
 }
-/** Remove songs from Nightpress and, when a folder handle allows, delete the files on disk. */
+/** Remove songs from Vinyl and, when a folder handle allows, delete the files on disk. */
 export async function destroySongs(ids: string[]) {
   const wanted = ids.filter((id) => get().tracks.has(id));
   if (!wanted.length) return { removed: 0, erased: 0 };

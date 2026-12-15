@@ -12,7 +12,7 @@ export default defineConfig({
     hasTouch: true,
   },
   webServer: {
-    command: "npm run start -- -p 3191",
+    command: "npx next start -p 3191",
     url: "http://localhost:3191",
     reuseExistingServer: false,
     timeout: 60000,

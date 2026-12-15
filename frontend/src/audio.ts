@@ -10,6 +10,7 @@ import {
 import { shuffle, step, type Queue, type Track } from "./model";
 import { choose, localFile } from "./library";
 import { lockArtwork } from "./vinyl";
+import { readPrefs } from "./prefs";
 
 let player: HTMLAudioElement | undefined;
 let generation = 0,
@@ -21,6 +22,7 @@ let pendingSeek: number | undefined,
   counted = false;
 let preload: { track: Track; audio: HTMLAudioElement; url: string } | undefined;
 let prefetchId = 0;
+let wake: WakeLockSentinel | undefined;
 const available = (id: string) => get().tracks.has(id);
 export const current = () =>
   get().tracks.get(get().queue.ids[get().queue.index]);
@@ -34,6 +36,10 @@ function clearPreload() {
   }
 }
 async function prefetch() {
+  if (!readPrefs().preload) {
+    clearPreload();
+    return;
+  }
   const { queue, linked } = get();
   const next = get().tracks.get(queue.ids[step(queue, 1, available, true)]);
   if (next && next === preload?.track) return;
@@ -160,7 +166,15 @@ export function playList(
   index = 0,
   random = get().queue.shuffle,
 ) {
-  const q = { ...get().queue, ids, index, original: undefined, shuffle: false };
+  const { queue } = get();
+  const q = {
+    ...queue,
+    ids,
+    index,
+    original: undefined,
+    shuffle: false,
+    repeat: queue.ids.length ? queue.repeat : readPrefs().defaultRepeat,
+  };
   void playAt(random ? shuffle(q, true) : q);
 }
 export function pause() {
@@ -168,6 +182,8 @@ export function pause() {
   player?.pause();
   set({ playing: false, loading: false });
   remember();
+  void wake?.release().catch(() => {});
+  wake = undefined;
 }
 export function resume() {
   if (!get().linked) {
@@ -284,12 +300,22 @@ export function attach() {
     }
     sessionState();
     void prefetch();
+    if (readPrefs().wakeWhilePlaying)
+      void navigator.wakeLock
+        ?.request("screen")
+        .then((lock) => {
+          void wake?.release().catch(() => {});
+          wake = lock;
+        })
+        .catch(() => {});
   };
   a.onpause = () => {
     if (!a.paused || !loaded) return;
     set({ playing: false, loading: false });
     sessionState();
     remember();
+    void wake?.release().catch(() => {});
+    wake = undefined;
   };
   a.onwaiting = () => {
     if (loaded && !a.paused) set({ loading: true });

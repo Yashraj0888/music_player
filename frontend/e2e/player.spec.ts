@@ -128,6 +128,178 @@ for (const [width, height] of [
     expect(errors).toEqual([]);
   });
 }
+test("library menu follows the room and supports touch and keyboard", async ({
+  page,
+}, info) => {
+  await page.goto("/");
+  await expect(button(page, "Choose folder")).toBeEnabled();
+  await pick(page);
+  await expect(page.locator(".toast")).toBeEmpty();
+  const trigger = page.getByRole("button", { name: /browse by/ });
+  const menu = page.getByRole("menu", { name: "Browse library by" });
+  await expect(page.locator(".hero-copy p")).toHaveCSS(
+    "font-family",
+    /Fredoka/,
+  );
+  await trigger.tap();
+  await expect(menu).toBeInViewport({ ratio: 0.99 });
+  await expect(menu).toHaveCSS("background-color", "rgb(255, 249, 242)");
+  await expect(menu.getByRole("menuitemradio")).toHaveCount(7);
+  await page.screenshot({ path: info.outputPath("menu-day.png") });
+  await menu.getByRole("menuitemradio", { name: "Folders" }).tap();
+  await expect(trigger).toContainText("Folders");
+  await expect(menu).toBeHidden();
+  await button(page, "Switch to dark mode").tap();
+  await expect(page.locator(".midnight")).toHaveCSS("opacity", "1");
+  await trigger.tap();
+  await expect(menu).toHaveCSS("background-color", "rgb(33, 26, 23)");
+  await expect(
+    menu.getByRole("menuitemradio", { name: "Folders" }),
+  ).toBeFocused();
+  await page.screenshot({ path: info.outputPath("menu-night.png") });
+  await axe(page);
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await expect(trigger).toContainText("Genres");
+  await expect(trigger).toBeFocused();
+  await trigger.press("ArrowDown");
+  await expect(
+    menu.getByRole("menuitemradio", { name: "Genres" }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await trigger.click();
+  await expect(menu).toBeInViewport({ ratio: 0.99 });
+  await page.screenshot({ path: info.outputPath("desktop-menu.png") });
+  await page.getByRole("searchbox").click();
+  await expect(menu).toBeHidden();
+});
+test("listening room, playback history, filters and persisted lighting", async ({
+  page,
+}, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+  await page.emulateMedia({
+    colorScheme: "light",
+    reducedMotion: "no-preference",
+  });
+  await page.goto("/");
+  await expect(button(page, "Choose folder")).toBeEnabled();
+  await pick(
+    page,
+    [
+      "Mira Vale - Autumn Letters",
+      "The Acacias - Blue Hour",
+      "Luna - Carousel",
+      "The Acacias - Daybreak",
+      "August Park - Evening Train",
+      "Atlas - Far Away",
+      "Mira Vale - Golden Light",
+      "Atlas - Harbour",
+      "Luna - In Bloom",
+    ].map(wav),
+  );
+  const night = page.locator(".midnight");
+  const lamp = page.locator(".lamplight");
+  await expect(night).toHaveCSS("opacity", "0");
+  await expect(page.locator(".recent")).toHaveCount(0);
+  await button(page, "Play all").click();
+  await expect(page.locator(".recent-sleeves button")).toHaveCount(1);
+  for (let n = 2; n <= 5; n++) {
+    await button(page, "Next song").click();
+    await expect(page.locator(".recent-sleeves button")).toHaveCount(n);
+  }
+  await expect(page.locator(".mini strong")).toHaveText("Evening Train");
+  const newest = page.locator(".recent-sleeves button").first();
+  await expect(newest).toContainText("Evening Train");
+  await expect(newest).toBeInViewport({ ratio: 0.95 });
+  await expect
+    .poll(() => page.evaluate(() => navigator.mediaSession.playbackState))
+    .toBe("playing");
+  await expect(page.locator(".toast")).toBeEmpty();
+  const capture = async (name: string) => {
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: info.outputPath(name + ".png") });
+    await layout(page, "main");
+  };
+  await capture("day");
+  const switchRoom = async (dark: boolean) => {
+    await button(page, `Switch to ${dark ? "dark" : "light"} mode`).click();
+    await expect
+      .poll(
+        () =>
+          night.evaluate((el) => {
+            const opacity = Number(getComputedStyle(el).opacity);
+            return opacity > 0 && opacity < 1;
+          }),
+        { timeout: 2000, intervals: [50] },
+      )
+      .toBe(true);
+    await expect(night).toHaveCSS("opacity", dark ? "1" : "0");
+    await expect(lamp).toHaveCSS("opacity", dark ? "1" : "0");
+    await expect(page.locator("body")).toHaveCSS(
+      "background-color",
+      dark ? "rgb(23, 19, 16)" : "rgb(247, 239, 230)",
+    );
+  };
+  await switchRoom(true);
+  await capture("night");
+  await axe(page);
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await capture("tablet-night");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await capture("desktop-night");
+  await switchRoom(false);
+  await capture("desktop-day");
+  await expect
+    .poll(() => page.evaluate(() => navigator.mediaSession.playbackState))
+    .toBe("playing");
+  await button(page, "Pause").click();
+  await button(page, "See all").click();
+  await expect(page.locator(".row")).toHaveCount(5);
+  await expect(page.locator(".row strong").first()).toHaveText("Evening Train");
+  await button(page, "Go back").click();
+  await button(page, "Artists").click();
+  await page.getByRole("searchbox").fill("acacias");
+  await expect(page.locator(".row")).toHaveCount(1);
+  await page.locator(".row .details").click();
+  await expect(page.locator(".row")).toHaveCount(2);
+  await button(page, "Go back").click();
+  await button(page, "Songs").click();
+  await expect(page.locator(".row")).toHaveCount(2);
+  await page.getByRole("searchbox").clear();
+  await expect(page.locator(".row")).toHaveCount(9);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await button(page, "Playlists").click();
+  await button(page, "New").click();
+  await page.getByLabel("Playlist name").fill("Afternoon");
+  await button(page, "Create playlist").click();
+  await expect(page.getByRole("dialog", { name: "Add songs" })).toBeVisible();
+  await button(page, "Close").click();
+  await page.getByText("Afternoon", { exact: true }).click();
+  await button(page, "Add songs").click();
+  await page.getByRole("checkbox", { name: "Select Autumn Letters" }).check();
+  await page.getByRole("checkbox", { name: "Select In Bloom" }).check();
+  await expect
+    .poll(() =>
+      page.locator(".pick-list .window").evaluate((el) => el.scrollTop),
+    )
+    .toBeGreaterThan(0);
+  await button(page, "Add 2 songs").click();
+  await expect(page.locator(".row")).toHaveCount(2);
+  await button(page, "Library").click();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await button(page, "Switch to dark mode").click();
+  await expect(night).toHaveCSS("transition-duration", "0s");
+  await page.reload();
+  await expect(button(page, "Switch to light mode")).toBeVisible();
+  await expect(lamp).toHaveCSS("opacity", "1");
+  expect(errors).toEqual([]);
+});
 test("search, playlist backup, reload, re-link and unavailable files", async ({
   page,
 }) => {

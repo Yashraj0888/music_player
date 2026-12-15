@@ -11,7 +11,11 @@ import {
   MinusCircle,
   Pencil,
   Plus,
+  History,
+  ListX,
+  Moon,
   RefreshCw,
+  Sun,
   Trash2,
   Upload,
   X,
@@ -27,10 +31,14 @@ import {
   notify,
   saveCollection,
   saveQueue,
+  set,
   updateList,
   usePlayer,
 } from "../store";
+import { clearStats } from "../storage";
 import type { Group } from "../catalogue";
+import type { Theme } from "../theme";
+import type { Prefs } from "../prefs";
 
 export type Sheet =
   | {
@@ -54,7 +62,7 @@ function backup() {
       type: "application/json",
     }),
   );
-  a.download = "nightpress-playlists.json";
+  a.download = "Let's Play-playlists.json";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 }
@@ -64,7 +72,7 @@ async function restore(file: File) {
     saveCollection(restoreBackup(await file.text(), get().collection));
     notify("Playlists and favourites imported.");
   } catch {
-    notify("Choose a valid Nightpress JSON backup under 32 MB.");
+    notify("Choose a valid Let's Play JSON backup under 32 MB.");
   }
 }
 
@@ -234,7 +242,7 @@ function PickDelete({
       note={
         disk
           ? "Check the songs to erase from this device. You’ll confirm before anything is deleted."
-          : "Check songs to remove from Nightpress. Choose a music folder to erase files from disk."
+          : "Check songs to remove from Let's Play. Choose a music folder to erase files from disk."
       }
       pool={ids ?? []}
       idleLabel={disk ? "Delete forever" : "Remove from library"}
@@ -259,12 +267,47 @@ function PickDelete({
   );
 }
 
+function Toggle({
+  on,
+  label,
+  detail,
+  change,
+}: {
+  on: boolean;
+  label: string;
+  detail: string;
+  change: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="pref"
+      aria-pressed={on}
+      onClick={change}
+    >
+      <span>
+        <strong>{label}</strong>
+        <small>{detail}</small>
+      </span>
+      <span className="switch" aria-hidden="true" />
+    </button>
+  );
+}
+
 export function Sheets({
   sheet,
   change,
+  theme = "dark",
+  flipTheme,
+  prefs,
+  savePrefs,
 }: {
   sheet: Sheet;
   change: (next?: Sheet) => void;
+  theme?: Theme;
+  flipTheme?: () => void;
+  prefs?: Prefs;
+  savePrefs?: (next: Prefs) => void;
 }) {
   const { lists, hearts } = usePlayer((s) => s.collection);
   const root = usePlayer((s) => s.root);
@@ -274,10 +317,83 @@ export function Sheets({
     notify(message);
   };
   if (sheet.kind === "How it works" || sheet.kind === "Settings") {
+    const patch = (bit: Partial<Prefs>) => {
+      if (prefs && savePrefs) savePrefs({ ...prefs, ...bit });
+    };
     return (
       <Dialog label={sheet.kind} close={close}>
+        {sheet.kind === "Settings" && (
+          <>
+            {flipTheme && (
+              <button onClick={flipTheme}>
+                {theme === "light" ? <Moon /> : <Sun />}
+                {theme === "light"
+                  ? "Switch to dark mode"
+                  : "Switch to light mode"}
+              </button>
+            )}
+            {prefs && savePrefs && (
+              <>
+                <p className="settings-label">Playback</p>
+                <label className="pref select">
+                  <span>
+                    <strong>Default repeat</strong>
+                    <small>Used when you start a fresh queue</small>
+                  </span>
+                  <select
+                    value={prefs.defaultRepeat}
+                    aria-label="Default repeat"
+                    onChange={(e) =>
+                      patch({
+                        defaultRepeat: e.target.value as Prefs["defaultRepeat"],
+                      })
+                    }
+                  >
+                    <option value="off">Off</option>
+                    <option value="all">All</option>
+                    <option value="one">One</option>
+                  </select>
+                </label>
+                <Toggle
+                  on={prefs.preload}
+                  label="Preload next song"
+                  detail="Faster skips; uses a little more memory"
+                  change={() => patch({ preload: !prefs.preload })}
+                />
+                <Toggle
+                  on={prefs.wakeWhilePlaying}
+                  label="Keep screen awake"
+                  detail="While audio is playing (where supported)"
+                  change={() =>
+                    patch({ wakeWhilePlaying: !prefs.wakeWhilePlaying })
+                  }
+                />
+                <p className="settings-label">Look</p>
+                <Toggle
+                  on={prefs.compactList}
+                  label="Compact song list"
+                  detail="Tighter rows for denser browsing"
+                  change={() => patch({ compactList: !prefs.compactList })}
+                />
+                <Toggle
+                  on={prefs.showAlbum}
+                  label="Show album in list"
+                  detail="Adds album next to the artist line"
+                  change={() => patch({ showAlbum: !prefs.showAlbum })}
+                />
+                <Toggle
+                  on={prefs.reduceMotion}
+                  label="Reduce motion"
+                  detail="Turns down spins and transitions"
+                  change={() => patch({ reduceMotion: !prefs.reduceMotion })}
+                />
+              </>
+            )}
+          </>
+        )}
         {root && (
           <>
+            <p className="settings-label">Library</p>
             <p className="truncate">Music source · {root.name}</p>
             <button
               onClick={() => {
@@ -290,14 +406,18 @@ export function Sheets({
             </button>
           </>
         )}
-        <p>
-          Choose a folder or select individual songs. Nightpress reads tags and
-          artwork on this device. It never uploads your audio.
-        </p>
-        <p>
-          Your browser may ask you to re-link after reopening. Choose the same
-          folder to reconnect your playlists.
-        </p>
+        {sheet.kind === "How it works" && (
+          <>
+            <p>
+              Choose a folder or select individual songs. Let's Play reads tags
+              and artwork on this device. It never uploads your audio.
+            </p>
+            <p>
+              Your browser may ask you to re-link after reopening. Choose the
+              same folder to reconnect your playlists.
+            </p>
+          </>
+        )}
         <button
           onClick={() => {
             close();
@@ -325,12 +445,38 @@ export function Sheets({
           <FileMusic />
           Select audio files
         </button>
-        {root && (
+        {root && sheet.kind === "Settings" && (
           <>
             <hr />
+            <p className="settings-label">Data</p>
             <button onClick={() => change({ kind: "Pick delete" })}>
               <Trash2 />
               Delete songs…
+            </button>
+            <button
+              onClick={() => {
+                void clearStats().then(() => {
+                  set({ stats: new Map() });
+                  done("Listening history cleared");
+                });
+              }}
+            >
+              <History />
+              Clear listening history
+            </button>
+            <button
+              onClick={() => {
+                saveQueue({
+                  ...get().queue,
+                  ids: [],
+                  index: 0,
+                  original: undefined,
+                });
+                done("Queue cleared");
+              }}
+            >
+              <ListX />
+              Clear queue
             </button>
             <p>
               Back up playlists and favourites before clearing site data.
@@ -559,8 +705,8 @@ export function Sheets({
         ? `Permanently delete “${sheet.name}” from this device? This cannot be undone.`
         : `Permanently delete ${count.toLocaleString()} songs from this device? This cannot be undone.`
       : count === 1
-        ? `Remove “${sheet.name}” from Nightpress? The file stays on disk because this library was opened as selected files — choose a folder to delete forever.`
-        : `Remove ${count.toLocaleString()} songs from Nightpress? Files stay on disk because this library was opened as selected files — choose a folder to delete forever.`;
+        ? `Remove “${sheet.name}” from Let's Play? The file stays on this device.`
+        : `Remove ${count.toLocaleString()} songs from Let's Play? The files stay on this device.`;
     return (
       <Dialog label={title} close={close}>
         <p>{body}</p>
