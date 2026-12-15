@@ -42,16 +42,6 @@ export function filter(tracks: Track[], query: string) {
   }
   return direct.concat(fuzzy);
 }
-export function recentlyPlayed(
-  stats: Map<string, Stats>,
-  tracks: Map<string, Track>,
-) {
-  return [...stats.keys()]
-    .filter((id) => tracks.has(id))
-    .sort((a, b) => stats.get(b)!.last - stats.get(a)!.last)
-    .slice(0, 100);
-}
-
 export function groups(
   tracks: Track[],
   category: Category,
@@ -68,14 +58,6 @@ export function groups(
         ids: tracks
           .slice()
           .sort((a, b) => b.added - a.added)
-          .slice(0, 100)
-          .map((t) => t.id),
-      },
-      {
-        name: "Recently played",
-        ids: recent
-          .slice()
-          .sort((a, b) => stats.get(b.id)!.last - stats.get(a.id)!.last)
           .slice(0, 100)
           .map((t) => t.id),
       },

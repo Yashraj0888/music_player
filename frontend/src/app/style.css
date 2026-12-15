@@ -644,12 +644,21 @@ progress {
   height: 100dvh;
   max-height: none;
   max-width: none;
-  background: transparent;
+  margin: 0;
+  background: var(--background);
   border-radius: 0;
+  display: flex;
+  flex-direction: column;
 }
 .now .dialog-content {
   padding: 0;
+  flex: 1;
+  min-height: 0;
   height: 100%;
+  max-height: none;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 .deck {
   position: relative;
@@ -659,7 +668,9 @@ progress {
   align-items: center;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 100%;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
   gap: 18px;
   padding: calc(env(safe-area-inset-top) + 15px)
     max(6.4vw, env(safe-area-inset-right)) calc(var(--safe) + 22px)
@@ -692,13 +703,15 @@ progress {
 .art {
   width: min(
     100%,
-    46dvh,
+    42dvh,
     520px,
-    max(120px, calc(100dvh - var(--safe) - env(safe-area-inset-top) - 492px))
+    max(120px, calc(100dvh - var(--safe) - env(safe-area-inset-top) - 420px))
   );
   position: relative;
-  aspect-ratio: 1;
+  aspect-ratio: 1 / 1;
+  height: auto;
   flex: none;
+  align-self: center;
   touch-action: none;
   border-radius: 50%;
   transform: translateX(var(--slide, 0));
@@ -815,6 +828,11 @@ button.art:active:not(:disabled) {
 .controls {
   width: min(100%, 520px);
   min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 0;
 }
 .track-heading > div {
   min-width: 0;
@@ -936,7 +954,17 @@ button.art:active:not(:disabled) {
   display: flex;
   align-items: center;
   justify-content: space-evenly;
-  margin-top: clamp(16px, 4dvh, 42px);
+  gap: 12px;
+  margin-top: clamp(12px, 3dvh, 32px);
+  flex: none;
+}
+.deck > .toast {
+  position: absolute;
+  inset: auto 16px calc(var(--safe) + 12px);
+  width: auto;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  pointer-events: none;
 }
 @media (min-aspect-ratio: 6/5) and (min-width: 580px) {
   .deck {
@@ -951,6 +979,9 @@ button.art:active:not(:disabled) {
   }
   .art {
     width: min(100%, 67dvh);
+    height: auto;
+    aspect-ratio: 1 / 1;
+    align-self: center;
     justify-self: end;
   }
   .controls footer {

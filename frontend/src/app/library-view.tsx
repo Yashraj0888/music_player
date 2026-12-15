@@ -4,36 +4,15 @@ import {
   ChevronDown,
   Disc3,
   Folder,
-  Heart,
   Layers,
   Music2,
   Search,
   Shuffle,
   UsersRound,
 } from "lucide-react";
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { categories, type Category } from "../catalogue";
-import { playList, toggle } from "../audio";
-import { clock, type Track } from "../model";
-import { usePlayer, heart, get } from "../store";
-import { hue } from "../vinyl";
-import { Turntable, Like } from "./deck";
-import { AmbientRoom, Cover } from "./shared";
-
-const stageLines = [
-  "Needle down. World quieter.",
-  "Your shelves, your tempo.",
-  "Leave the catalogue open.",
-  "Play it loud enough to feel.",
-  "Local files. Full ritual.",
-];
+import { AmbientRoom } from "./shared";
 
 export type Filter = "All" | Category;
 const primary = ["All", "Songs", "Artists", "Albums"] as const;
@@ -65,114 +44,6 @@ export function LibraryHero({ children }: { children: ReactNode }) {
       </div>
       <Music2 className="note" aria-hidden="true" />
     </div>
-  );
-}
-
-export function RoomStage({
-  track,
-  songCount,
-  expand,
-}: {
-  track?: Track;
-  songCount: number;
-  expand: () => void;
-}) {
-  const playing = usePlayer((s) => s.playing || s.loading);
-  const time = usePlayer((s) => s.time);
-  const duration = usePlayer((s) => s.duration);
-  const [line, setLine] = useState(0);
-  const [burst, setBurst] = useState(0);
-  const lastTap = useRef(0);
-  const tapTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  useEffect(() => {
-    if (track) return;
-    const id = window.setInterval(
-      () => setLine((n) => (n + 1) % stageLines.length),
-      5200,
-    );
-    return () => window.clearInterval(id);
-  }, [track]);
-
-  if (track) {
-    const length = duration || track.duration || 0;
-    return (
-      <section
-        className="room-stage live"
-        aria-label="Now playing stage"
-        style={{ "--art": hue(track) } as CSSProperties}
-      >
-        <p className="eyebrow">{playing ? "Now spinning" : "Ready on the deck"}</p>
-        <button
-          className="stage-art"
-          aria-label={playing ? "Pause record" : "Play record"}
-          onClick={(e) => {
-            if (e.detail === 0) return;
-            const now = performance.now();
-            if (now - lastTap.current < 320) {
-              clearTimeout(tapTimer.current);
-              lastTap.current = 0;
-              if (!get().liked.has(track.id)) heart(track.id);
-              setBurst((n) => n + 1);
-              return;
-            }
-            lastTap.current = now;
-            clearTimeout(tapTimer.current);
-            tapTimer.current = setTimeout(() => {
-              if (lastTap.current === now) toggle();
-            }, 280);
-          }}
-        >
-          <Turntable track={track} />
-          {burst > 0 && (
-            <span
-              key={burst}
-              className="like-burst"
-              aria-hidden="true"
-              onAnimationEnd={() => setBurst(0)}
-            >
-              <Heart fill="currentColor" />
-            </span>
-          )}
-        </button>
-        <div className="stage-copy">
-          <div className="stage-meta">
-            <h2 className="truncate" title={track.title}>
-              {track.title}
-            </h2>
-            <p className="truncate" title={track.artist}>
-              {track.artist}
-              {track.album !== "Unknown album" ? ` · ${track.album}` : ""}
-            </p>
-            {!!length && (
-              <span className="stage-time">
-                {clock(time)} / {clock(length)}
-              </span>
-            )}
-          </div>
-          <Like id={track.id} />
-        </div>
-        <button className="secondary stage-open" onClick={expand}>
-          Open now playing
-        </button>
-      </section>
-    );
-  }
-
-  return (
-    <section className="room-stage idle" aria-label="Listening room">
-      <AmbientRoom />
-      <div className="stage-idle">
-        <p className="eyebrow">Listening room</p>
-        <h2 key={line}>{stageLines[line]}</h2>
-        <p>
-          {songCount
-            ? `${songCount.toLocaleString()} songs waiting on the shelf.`
-            : "Link a folder and the room fills itself."}
-        </p>
-        <span className="stage-disc" aria-hidden="true" />
-      </div>
-    </section>
   );
 }
 
@@ -335,42 +206,5 @@ export function BrowseBy({
         })}
       </div>
     </div>
-  );
-}
-
-export function RecentlyPlayed({
-  ids,
-  open,
-}: {
-  ids: string[];
-  open: () => void;
-}) {
-  const tracks = usePlayer((s) => s.tracks);
-  if (!ids.length) return null;
-  return (
-    <section className="recent" aria-label="Recently Played">
-      <header>
-        <h2>Recently Played</h2>
-        <button onClick={open}>See all</button>
-      </header>
-      <div className="recent-sleeves">
-        {ids.slice(0, 6).map((id, index) => {
-          const track = tracks.get(id)!;
-          return (
-            <button
-              key={id}
-              onClick={() => playList(ids, index)}
-              title={`Play ${track.title} by ${track.artist}`}
-            >
-              <Cover track={track} />
-              <span className="labels">
-                <strong>{track.title}</strong>
-                <span>{track.artist}</span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </section>
   );
 }

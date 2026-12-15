@@ -21,21 +21,13 @@ import {
   BrowseBy,
   LibraryFilters,
   LibraryHero,
-  RecentlyPlayed,
-  RoomStage,
   SearchBar,
   type Filter,
 } from "./library-view";
 import { Mini, Now } from "./deck";
 import { Sheets, type Sheet } from "./sheets";
 import { Song, GroupRow, Windowed } from "./rows";
-import {
-  alphabetical,
-  filter,
-  groups,
-  recentlyPlayed,
-  type Group,
-} from "../catalogue";
+import { alphabetical, filter, groups, type Group } from "../catalogue";
 import { attach, playAt, playList, seek, skip, toggle } from "../audio";
 import { boot, get, saveQueue, updateList, usePlayer } from "../store";
 import { choose, picked } from "../library";
@@ -75,7 +67,6 @@ function Browser({
   const sorted = useMemo(() => alphabetical(tracks), [tracks]);
   const filtered = useMemo(() => filter(sorted, term), [sorted, term]);
   const results = useMemo(() => filtered.map((t) => t.id), [filtered]);
-  const recent = useMemo(() => recentlyPlayed(stats, tracks), [stats, tracks]);
   const buckets = useMemo<Group[]>(() => {
     if (tab === "Playlists")
       return [
@@ -93,10 +84,7 @@ function Browser({
       }))
       .filter((item) => item.ids.length);
   }, [tab, filtered, category, collection, stats, results, term]);
-  const group: Group | undefined =
-    tab === "Library" && category === "All" && groupId === "recent"
-      ? { id: "recent", name: "Recently Played", ids: recent }
-      : buckets.find((g) => g.id === groupId);
+  const group = buckets.find((g) => g.id === groupId);
   const home = tab === "Library" && !group;
   const isQueue = tab === "Queue";
   const grouped =
@@ -266,14 +254,6 @@ function Browser({
         <LibraryHero>
           <AppHeader {...header} />
         </LibraryHero>
-        <RoomStage
-          track={track}
-          songCount={tracks.size}
-          expand={() => expand(true)}
-        />
-        {category === "All" && !term.trim() && (
-          <RecentlyPlayed ids={recent} open={() => open("recent")} />
-        )}
       </div>
       <div className="finder">
         <SearchBar value={libraryQuery} change={searchLibrary} />
