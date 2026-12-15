@@ -11,3 +11,4 @@ target/
 .env*
 .idea/
 __pycache__/
+.vercel

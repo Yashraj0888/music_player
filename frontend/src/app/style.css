@@ -700,7 +700,7 @@ button.art:active:not(:disabled) {
   transform: translateX(var(--slide, 0));
 }
 .turntable,
-.Let's Play,
+.platter,
 .pressing,
 .record-label,
 .spindle,
@@ -709,7 +709,7 @@ button.art:active:not(:disabled) {
   inset: 0;
   pointer-events: none;
 }
-.Let's Play {
+.platter {
   inset: 2.5%;
   border-radius: 50%;
   background: #101010 url(/disc.webp) center/cover;

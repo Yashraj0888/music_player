@@ -269,7 +269,7 @@ function Turntable({ track }: { track: Track }) {
   }, [track]);
   return (
     <span className="turntable" aria-hidden="true" data-spinning={playing}>
-      <span className="Let's Play">
+      <span className="platter">
         <span className="pressing">
           <canvas
             ref={canvas}
