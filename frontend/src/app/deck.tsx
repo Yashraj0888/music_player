@@ -253,7 +253,7 @@ export function Mini({ track, expand, openQueue }: Props) {
     </section>
   );
 }
-function Turntable({ track }: { track: Track }) {
+export function Turntable({ track }: { track: Track }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const playing = usePlayer((s) => s.playing && !s.loading);
   const fraction = usePlayer(

@@ -22,6 +22,7 @@ import {
   LibraryFilters,
   LibraryHero,
   RecentlyPlayed,
+  RoomStage,
   SearchBar,
   type Filter,
 } from "./library-view";
@@ -265,6 +266,11 @@ function Browser({
         <LibraryHero>
           <AppHeader {...header} />
         </LibraryHero>
+        <RoomStage
+          track={track}
+          songCount={tracks.size}
+          expand={() => expand(true)}
+        />
         {category === "All" && !term.trim() && (
           <RecentlyPlayed ids={recent} open={() => open("recent")} />
         )}
