@@ -88,7 +88,9 @@ vinyl[r<.021]=[10,11,12]
 vinyl+=rng.normal(size=x.shape)[:,:,None]*2.5
 save("disc.webp",vinyl,94)
 save("grain.png",rng.normal(125,45,(180,180)))
+# Cream mark on orange — black-on-orange vanishes on iOS 18+ dark home
+# screens (system extracts the glyph onto a black tile). Light mark survives.
 for size in [180,192,512]:
     icon=Image.new("RGB",(1024,1024),(255,94,46))
-    symbol(ImageDraw.Draw(icon),512,512,680,(19,18,17))
+    symbol(ImageDraw.Draw(icon),512,512,680,(249,233,206))
     icon.resize((size,size),Image.Resampling.LANCZOS).save(out/f"icon-{size}.png")

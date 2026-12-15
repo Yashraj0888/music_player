@@ -107,3 +107,13 @@ export async function cleanCovers(tracks: Map<string, Track>) {
     ...keys.filter((k) => !used.has(k)).map((k) => tx.store.delete(k)),
   ]);
 }
+export async function eraseTracks(ids: string[]) {
+  if (!ids.length) return;
+  const tx = (await db()).transaction(["tracks", "stats"], "readwrite");
+  const tracks = tx.objectStore("tracks"),
+    stats = tx.objectStore("stats");
+  await Promise.all([
+    tx.done,
+    ...ids.flatMap((id) => [tracks.delete(id), stats.delete(id)]),
+  ]);
+}

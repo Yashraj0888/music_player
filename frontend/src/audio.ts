@@ -9,7 +9,7 @@ import {
 } from "./store";
 import { shuffle, step, type Queue, type Track } from "./model";
 import { choose, localFile } from "./library";
-import { db } from "./storage";
+import { lockArtwork } from "./vinyl";
 
 let player: HTMLAudioElement | undefined;
 let generation = 0,
@@ -70,16 +70,14 @@ async function describe(track: Track) {
     ...info,
     artwork: [{ src: "/icon-512.png", sizes: "512x512", type: "image/png" }],
   });
-  if (track.art) {
-    const blob = await (await db()).get("covers", track.art);
-    if (loaded !== track || !blob) return;
-    if (artwork) URL.revokeObjectURL(artwork);
-    artwork = URL.createObjectURL(blob);
-    navigator.mediaSession.metadata = new MediaMetadata({
-      ...info,
-      artwork: [{ src: artwork, type: blob.type }],
-    });
-  }
+  const blob = await lockArtwork(track);
+  if (loaded !== track || !blob) return;
+  if (artwork) URL.revokeObjectURL(artwork);
+  artwork = URL.createObjectURL(blob);
+  navigator.mediaSession.metadata = new MediaMetadata({
+    ...info,
+    artwork: [{ src: artwork, type: blob.type, sizes: "512x512" }],
+  });
 }
 function release() {
   loaded = undefined;

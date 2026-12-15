@@ -16,6 +16,7 @@ import {
   shuffle,
   step,
   unchanged,
+  withoutTracks,
   type Track,
 } from "../src/model";
 
@@ -140,6 +141,13 @@ it("preserves current occurrence while reordering and enqueueing duplicates", ()
   expect(reorderQueue(result, 0, 4).index).toBe(0);
   expect(reorderQueue(result, 1, 3).index).toBe(3);
   expect(enqueue(q, ["w"], false).ids.at(-1)).toBe("w");
+});
+it("drops deleted songs from the queue and keeps playback on a neighbour", () => {
+  expect(withoutTracks(q, new Set(["y"])).ids).toEqual(["x", "z"]);
+  expect(withoutTracks(q, new Set(["y"])).index).toBe(1);
+  expect(withoutTracks(q, new Set(["x", "y", "z"])).ids).toEqual([]);
+  expect(withoutTracks({ ...q, original: ["z", "y", "x"] }, new Set(["y"])))
+    .toMatchObject({ ids: ["x", "z"], original: ["z", "x"] });
 });
 it("filters 50,000 records with forgiving Unicode matching and groups by decade", () => {
   const songs = alphabetical(

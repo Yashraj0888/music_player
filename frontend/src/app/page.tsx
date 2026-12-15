@@ -257,6 +257,24 @@ function Browser({ show }: { show: (sheet: Sheet) => void }) {
             >
               <Shuffle />
             </button>
+            {group?.list && (
+              <button
+                className="secondary"
+                onClick={() =>
+                  show({
+                    kind: "Pick songs",
+                    list: {
+                      id: group.id,
+                      name: group.name,
+                      ids: group.ids,
+                    },
+                  })
+                }
+              >
+                <Plus />
+                Add songs
+              </button>
+            )}
           </div>
         )}
         {count ? (
@@ -313,13 +331,31 @@ function Browser({ show }: { show: (sheet: Sheet) => void }) {
                 : tab === "Search"
                   ? "Try another title, artist or album."
                   : group?.list
-                    ? "Add songs using their options menu."
+                    ? "Tap Add songs to pick from your library."
                     : group?.id === "Favourites"
                       ? "Tap a heart to save a song here."
                       : group
                         ? "This mix fills as you listen and add music."
                         : "Rescan or choose another folder in settings."}
             </p>
+            {group?.list && (
+              <button
+                className="action"
+                onClick={() =>
+                  show({
+                    kind: "Pick songs",
+                    list: {
+                      id: group.id,
+                      name: group.name,
+                      ids: group.ids,
+                    },
+                  })
+                }
+              >
+                <Plus />
+                Add songs
+              </button>
+            )}
           </div>
         )}
       </section>
@@ -349,8 +385,14 @@ export default function Page() {
     void boot().then(() => {
       if (alive) cleanup = attach();
     });
-    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator)
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
+      const ready = navigator.serviceWorker;
+      // Reload once when a newer build claims the page so Now Playing is not stuck on a cached shell.
+      ready.addEventListener("controllerchange", () => {
+        if (alive) location.reload();
+      });
+      void ready.register("/sw.js").then((reg) => reg.update()).catch(() => {});
+    }
     return () => {
       alive = false;
       cleanup?.();

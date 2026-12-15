@@ -1,4 +1,10 @@
-import { useRef, useMemo, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useRef,
+  useMemo,
+  useState,
+  type CSSProperties,
+} from "react";
 import {
   ChevronDown,
   Ellipsis,
@@ -15,7 +21,8 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { Cover, Dialog, hash, hue } from "./shared";
+import { Cover, Dialog } from "./shared";
+import { armAngle, hash, hue, recordLabel } from "../vinyl";
 import { usePlayer, heart, saveQueue, get } from "../store";
 import { toggle, skip, seek, volume } from "../audio";
 import { clock, shuffle, type Track } from "../model";
@@ -246,6 +253,41 @@ export function Mini({ track, expand, openQueue }: Props) {
     </section>
   );
 }
+function Turntable({ track }: { track: Track }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const playing = usePlayer((s) => s.playing && !s.loading);
+  const fraction = usePlayer(
+    (s) => s.time / (s.duration || track.duration || 1),
+  );
+  useEffect(() => {
+    const target = canvas.current;
+    void recordLabel(track)
+      .then((image) => {
+        target?.getContext("2d")?.drawImage(image, 0, 0);
+      })
+      .catch(() => {});
+  }, [track]);
+  return (
+    <span className="turntable" aria-hidden="true" data-spinning={playing}>
+      <span className="platter">
+        <span className="pressing">
+          <canvas
+            ref={canvas}
+            width={320}
+            height={320}
+            className="record-label"
+          />
+        </span>
+        <span className="spindle" />
+      </span>
+      <span
+        className="tonearm"
+        style={{ transform: `rotate(${playing ? armAngle(fraction) : -7}deg)` }}
+      />
+    </span>
+  );
+}
+
 export function Now({
   track,
   expand,
@@ -253,6 +295,8 @@ export function Now({
   more,
 }: Props & { more: () => void }) {
   const drag = useRef<{ x: number; y: number; art: boolean }>(null);
+  const swiped = useRef(false);
+  const active = usePlayer((s) => s.playing || s.loading);
   const message = usePlayer((s) => s.message);
   const close = () => expand(false);
   const queue = usePlayer((s) => s.queue);
@@ -262,19 +306,24 @@ export function Now({
         className="deck"
         style={{ "--art": hue(track) } as CSSProperties}
         onPointerDown={(e) => {
-          if ((e.target as Element).closest("button,input,.scrubber")) return;
-          e.currentTarget.setPointerCapture(e.pointerId);
+          if (!e.isPrimary || e.button !== 0) return;
+          const target = e.target as Element;
+          const art = target.closest(".art");
+          if (!art && target.closest("button,input,.scrubber")) return;
+          (art ?? e.currentTarget).setPointerCapture(e.pointerId);
+          swiped.current = false;
           drag.current = {
             x: e.clientX,
             y: e.clientY,
-            art: !!(e.target as Element).closest(".art"),
+            art: !!art,
           };
         }}
         onPointerMove={(e) => {
           const start = drag.current;
-          if (!start) return;
+          if (!start || !e.isPrimary) return;
           const dx = e.clientX - start.x,
             dy = e.clientY - start.y;
+          if (Math.hypot(dx, dy) > 10) swiped.current = true;
           e.currentTarget.style.setProperty(
             "--slide",
             `${start.art && Math.abs(dx) > Math.abs(dy) ? dx * 0.5 : 0}px`,
@@ -286,12 +335,13 @@ export function Now({
         }}
         onPointerUp={(e) => {
           const start = drag.current;
-          if (!start) return;
+          if (!start || !e.isPrimary) return;
           drag.current = null;
           e.currentTarget.style.removeProperty("--slide");
           e.currentTarget.style.removeProperty("--pull");
           const dx = e.clientX - start.x,
             dy = e.clientY - start.y;
+          if (Math.hypot(dx, dy) > 10) swiped.current = true;
           if (dy > 65 && dy > Math.abs(dx)) close();
           else if (
             start.art &&
@@ -317,9 +367,16 @@ export function Now({
             <Ellipsis />
           </button>
         </header>
-        <div className="art" key={track.id}>
-          <Cover track={track} />
-        </div>
+        <button
+          className="art"
+          key={track.id}
+          aria-label={active ? "Pause record" : "Play record"}
+          onClick={(e) => {
+            if (e.detail === 0 || !swiped.current) toggle();
+          }}
+        >
+          <Turntable track={track} />
+        </button>
         <div className="controls">
           <div className="track-heading">
             <div>

@@ -17,6 +17,7 @@ import type { Track } from "../model";
 import { db } from "../storage";
 import { usePlayer, set } from "../store";
 import { cancelScan, choose } from "../library";
+import { hash, hue } from "../vinyl";
 
 export function Brand() {
   return (
@@ -172,23 +173,6 @@ export function Notice() {
   ) : null;
 }
 
-export function hash(key: string) {
-  let value = 1;
-  for (const c of key) value = (value * 31 + c.charCodeAt(0)) >>> 0;
-  return value;
-}
-const palette = [
-  "#e17f52",
-  "#dcbd75",
-  "#708bbe",
-  "#90b39c",
-  "#b18cbd",
-  "#ce6471",
-  "#76b4b9",
-  "#ee855d",
-];
-export const hue = (t: Track) =>
-  t.color || palette[hash(t.artist + t.title) % palette.length];
 function print(seed: number) {
   const at = `${10 + (seed % 80)}% ${10 + (Math.floor(seed / 93) % 80)}%`;
   const rotation = seed % 360;

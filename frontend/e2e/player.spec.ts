@@ -176,11 +176,11 @@ test("queue drag and keyboard, repeated skips release old blobs", async ({
   await page.addInitScript(() => {
     const create = URL.createObjectURL.bind(URL),
       revoke = URL.revokeObjectURL.bind(URL);
-    const urls = new Set<string>();
+    const urls = new Map<string, string>();
     Object.assign(window, { urls });
     URL.createObjectURL = (blob) => {
       const url = create(blob);
-      urls.add(url);
+      urls.set(url, blob instanceof Blob ? blob.type : "");
       return url;
     };
     URL.revokeObjectURL = (url) => {
@@ -203,9 +203,20 @@ test("queue drag and keyboard, repeated skips release old blobs", async ({
   });
   await expect(page.locator(".mini strong")).toHaveText("Aurora");
   await expect(button(page, "Pause")).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() => navigator.mediaSession.metadata?.artwork[0]?.src),
+    )
+    .toMatch(/^blob:/);
+  const types = await page.evaluate(
+    () => [...Reflect.get(window, "urls").values()] as string[],
+  );
   expect(
-    await page.evaluate(() => Reflect.get(window, "urls").size),
+    types.filter((type) => type.startsWith("audio/")).length,
   ).toBeLessThanOrEqual(2);
+  expect(types.filter((type) => type.startsWith("image/"))).toEqual([
+    "image/png",
+  ]);
   await button(page, "Clear queue").click();
   await expect(page.locator(".row")).toHaveCount(1);
 });
@@ -378,10 +389,21 @@ test("declining folder access keeps the initial screen usable", async ({
 
 test("embedded MP3 art is shared by album tracks and published to Media Session", async ({
   page,
-}) => {
+}, info) => {
   await page.goto("/");
   await expect(button(page, "Choose folder")).toBeEnabled();
-  const png = await (await page.request.get("/icon-192.png")).body();
+  const png = Buffer.from(
+    await page.evaluate(async () => {
+      const img = new Image();
+      img.src = "/sleeve.webp";
+      await img.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 320;
+      canvas.getContext("2d")!.drawImage(img, 0, 0, 320, 320);
+      return canvas.toDataURL().split(",")[1];
+    }),
+    "base64",
+  );
   const frame = (key: string, value: Buffer) => {
     const header = Buffer.alloc(10);
     header.write(key);
@@ -440,4 +462,67 @@ test("embedded MP3 art is shared by album tracks and published to Media Session"
       }),
   );
   expect(covers).toBe(1);
+  await page.locator(".mini .details").tap();
+  const record = page.locator(".art");
+  await expect(record).toHaveAccessibleName("Pause record");
+  await expect(page.locator(".pressing")).toHaveCSS(
+    "animation-play-state",
+    "running",
+  );
+  await expect
+    .poll(() =>
+      page
+        .locator(".record-label")
+        .evaluate(
+          (el: HTMLCanvasElement) =>
+            el.getContext("2d")!.getImageData(160, 80, 1, 1).data[3],
+        ),
+    )
+    .toBe(255);
+  await page.screenshot({
+    path: info.outputPath("turntable.png"),
+    animations: "disabled",
+  });
+  const pixels = await page.evaluate(async () => {
+    const img = new Image();
+    img.src = navigator.mediaSession.metadata!.artwork[0].src;
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 512;
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(img, 0, 0);
+    const label = document
+      .querySelector<HTMLCanvasElement>(".record-label")!
+      .getContext("2d")!;
+    return {
+      width: img.naturalWidth,
+      center: [...ctx.getImageData(256, 207, 1, 1).data],
+      original: [...label.getImageData(160, 80, 1, 1).data],
+      groove: ctx.getImageData(130, 256, 1, 1).data[0],
+      snapshot: canvas.toDataURL().split(",")[1],
+    };
+  });
+  expect(pixels.width).toBe(512);
+  expect(pixels.groove).toBeLessThan(110);
+  pixels.center.forEach((channel, i) =>
+    expect(Math.abs(channel - pixels.original[i])).toBeLessThan(25),
+  );
+  await info.attach("lock-screen.png", {
+    body: Buffer.from(pixels.snapshot, "base64"),
+    contentType: "image/png",
+  });
+  await record.tap();
+  await expect(record).toHaveAccessibleName("Play record");
+  await expect(page.locator(".pressing")).toHaveCSS(
+    "animation-play-state",
+    "paused",
+  );
+  await expect(page.locator(".tonearm")).toHaveAttribute("style", /-7deg/);
+  await record.press("Enter");
+  await expect(page.locator(".pressing")).toHaveCSS(
+    "animation-play-state",
+    "running",
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator(".pressing")).toHaveCSS("animation-name", "none");
 });

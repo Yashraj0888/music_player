@@ -1,6 +1,19 @@
-import { fold, unchanged, type Track } from "./model";
-import { cleanCovers, commit, stage, type Root } from "./storage";
-import { get, notify, set, storageError } from "./store";
+import { fold, unchanged, withoutTracks, type Track } from "./model";
+import {
+  cleanCovers,
+  commit,
+  eraseTracks,
+  stage,
+  type Root,
+} from "./storage";
+import {
+  get,
+  notify,
+  saveCollection,
+  saveQueue,
+  set,
+  storageError,
+} from "./store";
 import { createScanner, isAudio } from "./scan";
 
 let files = new Map<string, File>();
@@ -39,6 +52,81 @@ export async function localFile(id: string) {
   for (const name of parts.slice(1, -1))
     dir = await dir.getDirectoryHandle(name);
   return (await dir.getFileHandle(parts.at(-1)!)).getFile();
+}
+export function dropFiles(ids: Iterable<string>) {
+  for (const id of ids) files.delete(id);
+}
+export function canEraseDisk() {
+  return Boolean(get().root?.handle);
+}
+async function grantWrite(handle: FileSystemDirectoryHandle) {
+  const mode = { mode: "readwrite" as const };
+  if ((await handle.queryPermission(mode)) === "granted") return true;
+  return (await handle.requestPermission(mode)) === "granted";
+}
+async function eraseFromDisk(handle: FileSystemDirectoryHandle, id: string) {
+  const parts = id.split("/");
+  let dir = handle;
+  for (const name of parts.slice(1, -1))
+    dir = await dir.getDirectoryHandle(name);
+  await dir.removeEntry(parts.at(-1)!);
+}
+export async function forgetSongs(ids: string[]) {
+  const gone = new Set(ids.filter((id) => get().tracks.has(id)));
+  if (!gone.size) return 0;
+  const { tracks, stats, queue, collection } = get();
+  const next = new Map(tracks);
+  const nextStats = new Map(stats);
+  for (const id of gone) {
+    next.delete(id);
+    nextStats.delete(id);
+  }
+  dropFiles(gone);
+  set({ tracks: next, stats: nextStats });
+  saveQueue(withoutTracks(queue, gone));
+  saveCollection({
+    hearts: collection.hearts.filter((id) => !gone.has(id)),
+    lists: collection.lists.map((list) => ({
+      ...list,
+      ids: list.ids.filter((id) => !gone.has(id)),
+    })),
+  });
+  try {
+    await eraseTracks([...gone]);
+    await cleanCovers(next);
+  } catch {
+    storageError();
+  }
+  return gone.size;
+}
+/** Remove songs from Nightpress and, when a folder handle allows, delete the files on disk. */
+export async function destroySongs(ids: string[]) {
+  const wanted = ids.filter((id) => get().tracks.has(id));
+  if (!wanted.length) return { removed: 0, erased: 0 };
+  const handle = get().root?.handle;
+  if (!handle) {
+    return { removed: await forgetSongs(wanted), erased: 0 };
+  }
+  if (!(await grantWrite(handle)))
+    throw new DOMException(
+      "Write access is required to delete files.",
+      "NotAllowedError",
+    );
+  const erased: string[] = [];
+  for (const id of wanted) {
+    try {
+      await eraseFromDisk(handle, id);
+      erased.push(id);
+    } catch {
+      /* Keep the track indexed if the file could not be removed. */
+    }
+  }
+  if (!erased.length)
+    throw new DOMException(
+      "Couldn’t delete the file on this device.",
+      "NotReadableError",
+    );
+  return { removed: await forgetSongs(erased), erased: erased.length };
 }
 
 function accessError(error: unknown) {
@@ -241,7 +329,8 @@ export async function choose(
       window.self === window.top
     ) {
       const handle = await window.showDirectoryPicker({
-        mode: "read",
+        // readwrite so Delete forever can erase files without a second picker.
+        mode: "readwrite",
         id: "nightpress",
       });
       await scan({ name: handle.name, handle });

@@ -1,10 +1,56 @@
 # Nightpress
 
-A personal, local-file music player. Open it **on the device that has the files**. The web server only delivers the application. The Java service is an independent liveness probe, not a music server. There is no account, cloud sync, remote database, analytics SDK or upload endpoint.
+<p align="center">
+  <img src="docs/screenshots/icon.png" alt="Nightpress icon" width="72" height="72" />
+</p>
 
-## Run it
+**Your music, right here.** A local-first music PWA — open it on the device that holds the files. Nothing is uploaded. No accounts, sync, or cloud library.
 
-Use Node 22.21 or a newer supported LTS with npm. From the repository root in PowerShell:
+<p align="center">
+  <img src="docs/screenshots/welcome.png" alt="Nightpress welcome screen with sleeve and vinyl" width="920" />
+</p>
+
+Nightpress indexes a folder on this device, plays through the browser, and keeps playlists and favourites in IndexedDB. The optional Java service is only a health probe — the player never needs it.
+
+---
+
+## Screens
+
+### Library
+
+Browse Songs, Artists, Albums, Genres, Folders, and Mixes. Search, playlists, and queue sit one tap away. Hearts, playlists, and the `…` menu handle favourites, enqueue, and delete-from-library.
+
+<p align="center">
+  <img src="docs/screenshots/library-desktop.png" alt="Desktop library with sidebar and mini player" width="920" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/library-phone.png" alt="Phone library with bottom navigation" width="320" />
+</p>
+
+### Now Playing — vinyl deck
+
+Tap the mini player for a spinning record with album art on the centre label and a tonearm that tracks progress. Swipe the platter to skip, swipe down to close, or scrub the waveform under the orange needle. The same vinyl still goes to Media Session / lock screen artwork.
+
+<p align="center">
+  <img src="docs/screenshots/vinyl.png" alt="Now Playing vinyl with embedded album art on the label" width="360" />
+  &nbsp;
+  <img src="docs/screenshots/now-playing-phone.png" alt="Now Playing vinyl with generated label art" width="360" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/now-playing-desktop.png" alt="Desktop Now Playing vinyl deck" width="920" />
+</p>
+
+### Playlists
+
+Create a playlist, then **Add songs** to open a searchable checklist of your library. Tick tracks and confirm — or start from any song’s `…` → Add to playlist. Empty playlists open the picker right after you name them.
+
+---
+
+## Quick start
+
+Node **22.21+** (supported LTS) and npm. From the repo root:
 
 ```powershell
 cd frontend
@@ -13,19 +59,36 @@ npm run build
 npm start
 ```
 
-Open [localhost:3000](http://localhost:3000). The production build generates `public/sw.js` from the actual versioned Next chunks, including the metadata worker. For development use `npm run dev -- -p 3001` instead, without an offline worker. Using separate ports avoids a production worker serving old assets during development. Each origin has independent storage.
+Open [http://localhost:3000](http://localhost:3000) → **Choose folder** (or pick files from How it works / Settings).
 
-### Install on a phone
+| Mode | Command | Notes |
+| --- | --- | --- |
+| Production preview | `npm start` | Builds `public/sw.js` for offline shell |
+| Development | `npm run dev -- -p 3001` | No service worker; use a different port than prod |
 
-Serve the production frontend at the **root of a trusted HTTPS origin** and visit it once while online. A plain LAN URL like `http://192.168.1.5:3000` is not a secure context. On Android, a USB-connected development phone with Android Debug Bridge can alternatively use `adb reverse tcp:3000 tcp:3000` and open `http://localhost:3000` on the phone.
+### Install as an app
 
-- Android Chrome: browser menu → Install app or Add to Home screen.
-- iPhone: Safari → Share → Add to Home Screen → Open as Web App if offered.
-- Open the installed app and choose the folder there. A home-screen app can have a different storage container from the browser tab. The app shell works offline after service-worker installation; files in a cloud provider's Files folder must also be downloaded locally.
+Serve the production build at the **root of a trusted HTTPS origin** (a plain LAN `http://192.168…` URL is not a secure context). On Android Chrome: Install app / Add to Home screen. On iPhone: Safari → Share → Add to Home Screen. Prefer opening the installed icon when choosing a folder so storage stays with the PWA.
 
-### Java service (optional for listening)
+USB Android tip: `adb reverse tcp:3000 tcp:3000`, then open `http://localhost:3000` on the phone.
 
-Requires JDK 25 LTS and Maven 3.9.x. In a second terminal from the repository root:
+---
+
+## Using the player
+
+- **Library** — Songs / Artists / Albums / Genres / Folders / Mixes (Favourites, recently added & played, most played, decades, and more).
+- **Song menus** — Play next, queue, add to playlist, remove from playlist/queue, **Delete forever** (erases the file when the library folder has write access), or remove from the Nightpress index only.
+- **Playlists** — New → name → pick songs with checkboxes. **Add songs** on an open playlist does the same.
+- **Queue** — Drag or ↑/↓ on the grip to reorder. Clear queue keeps the current track.
+- **Now Playing** — Vinyl + tonearm; sideways swipe skips; down swipe minimises; waveform seeks.
+- **Keys** (outside fields/dialogs) — `/` search, Space play/pause, ←/→ ±5s, Shift+←/→ skip, Esc closes sheets.
+- **Settings** — Rescan, change folder, export/import playlist JSON (paths & order only — not audio).
+
+---
+
+## Optional Java health service
+
+JDK **25** LTS and Maven **3.9.x**. Independent of playback — the frontend never calls it.
 
 ```powershell
 cd backend
@@ -33,53 +96,43 @@ mvn clean verify
 java -jar target/music-player-backend.jar
 ```
 
-`curl.exe http://127.0.0.1:8080/api/health` returns `{"status":"UP"}` with no caching. For development use `mvn spring-boot:run`. Optional environment variables: `PORT` (8080), `SERVER_ADDRESS` (127.0.0.1), `CORS_ALLOWED_ORIGINS` (comma-separated exact HTTP(S) origins without paths; default `http://localhost:3000`). Example: `$env:CORS_ALLOWED_ORIGINS="https://music.example.org,http://localhost:3000"`.
-
-With Docker, from the root:
+`curl.exe http://127.0.0.1:8080/api/health` → `{"status":"UP"}`. Optional env: `PORT`, `SERVER_ADDRESS`, `CORS_ALLOWED_ORIGINS`. Docker:
 
 ```powershell
 docker build -t nightpress-health ./backend
 docker run --rm -p 127.0.0.1:8080:8080 nightpress-health
 ```
 
-The container runs as a non-root user and listens on all container interfaces. The controller rejects request bodies and query strings; the service has no repository layer or file access. Spring handles standard HTTP errors and CORS. An enrichment or lyrics proxy would disclose listening metadata, introduce licensing constraints and add an online dependency. Neither is needed to play local music. The frontend never contacts this service.
+---
 
-## Using the player
+## Stack (short)
 
-- **Choose folder** uses a read-only directory handle where supported. The help icon also offers a basic folder input and an individual audio-file picker. Settings → Rescan library checks the current source. Change folder replaces the active index; it doesn't merge multiple roots or change files.
-- Songs, Artists, Albums, Genres and Folders are under Library. **Mixes** has Favourites, Recently added, Recently played, Most played, Quick spins, Long cuts, Unplayed and decades when years are available. The three ranked histories show up to 100 songs. A play counts the first time a selected track actually starts playing, not each time it unpauses.
-- Use the `…` on any song or group to play next, enqueue or add to a playlist. The same menu manages playlists. Drag a grip to reorder the queue or a playlist, or focus it and use ↑/↓. Clear queue retains the current song. Use the heart to add or remove a favourite.
-- Tap the mini player for Now Playing. Swipe the artwork sideways to skip, swipe down to minimise, tap a point to seek or pull the bars sideways beneath the orange needle. The ruler is a deterministic visual pattern, not measured audio amplitudes. The time values are from playback. Previous restarts after three seconds; a right swipe always requests the previous track.
-- Tab through controls and use Enter/Space. Outside text fields, buttons and dialogs: `/` opens search, Space toggles playback, ←/→ seek five seconds and Shift+←/→ skip. Escape closes a sheet.
-- **Settings → Export playlists** saves names, relative file references, ordering and favourites in JSON. Import appends new lists and merges favourites, never replacing existing lists. Backups contain paths, not music, artwork or history. Keep them private. An import needs the same directory names and structure to match tracks.
+| Layer | Choice |
+| --- | --- |
+| UI | Next.js 16 App Router, React 19, plain CSS (DM Sans + IBM Plex Mono) |
+| State | Zustand — timeline updates without re-rendering the catalogue |
+| Library | File System Access / folder input → workers + `music-metadata` |
+| Storage | IndexedDB via `idb` (tracks, covers, stats, playlists) |
+| Playback | One `<audio>`, next-track preload, Media Session + vinyl lock art |
+| Offline | Generated `sw.js` pins the versioned shell |
 
-## Design and architecture
+Visual language: charcoal panel, ivory type, orange cue — sleeve + groove. Missing artwork becomes a local geometric print seeded from artist/title. Optional asset regeneration: `python scripts/press.py` from `frontend/` (Pillow + NumPy).
 
-**Night Press** borrows its contrast from ink on an ivory sleeve. A procedural landscape, a grooved record and a single orange cue mark establish the visual language. Artist and title seed local geometric prints when artwork is missing. Otherwise embedded art supplies the atmosphere. The desk layout puts navigation beside the library; phones put navigation and transport under the thumb.
+---
 
-Design references: [RCA Records](https://www.awwwards.com/sites/rca-records) for expressive typography, [Sound Ethics](https://www.awwwards.com/sites/sound-ethics) for physical record interactions, [Marvis Pro](https://apps.apple.com/us/app/marvis-pro/id1447768809) for queue and library ergonomics, and [Side B](https://nathannortondesign.com/work/sideb-music-app) for iterative AI-assisted product design. The artwork is original. The rendered assets are included; optional regeneration from `frontend/` uses Python, Pillow and NumPy: `python scripts/press.py`.
+## Limits worth knowing
 
-- **Next.js 16 App Router + strict TypeScript** prerenders the first screen; all personal data is read client-side. Webpack bundles the worker and its codec-specific imports.
-- **Plain CSS** handles fluid sizing, safe areas, local DM Sans and IBM Plex Mono fonts, artwork colours and responsive layouts without a CSS runtime.
-- **CSS transforms and Pointer Events** provide direct manipulation without an animation dependency; reduced-motion settings turn off transitions and animations.
-- **Zustand** lets playback time update the timeline without rerendering the catalogue. The song list renders at most 45 rows at a time.
-- `src/library.ts` and `src/scan/` enumerate nested paths and parse up to three files concurrently in workers with `music-metadata`. No whole-library audio buffer is created. Thumbnails are bounded, staged in batches and deduplicated by SHA-256 where available. A file's relative path, byte size and modification time determine whether it needs parsing again.
-- `src/storage.ts` uses `idb` over browser IndexedDB. Schema v2 adds covers and play history to v1 without dropping playlists. Track changes commit atomically. Missing playlist references remain visible as unavailable. Add future changes through version-gated upgrades and test upgrades from previous schemas. Only the current ID, position and volume go in localStorage.
-- `src/audio.ts` owns one player, one next-track preload and revocable object URLs. It publishes Media Session metadata, transport and seek actions. A screen wake lock is requested during scanning only. Background audio never depends on a wake lock.
+- Directory handles need Chromium (desktop / some Android). Expired access → **Re-link library**. Safari uses folder/file pickers without a persistent handle.
+- IndexedDB is not a backup — export playlists before clearing site data.
+- Codec support is whatever the browser decodes; unsupported files are skipped with a note.
+- Resume restores track + position **paused**; press Play. Background and Bluetooth behaviour are OS-controlled.
 
-## Limits and workarounds
+---
 
-- [Directory handles](https://caniuse.com/mdn-api_window_showdirectorypicker) are available in desktop Chromium and some current Android Chromium builds, subject to permissions and file-provider support. When saved permission expires, tap **Re-link library**. An OS picker can refuse restricted locations; try a dedicated music subfolder.
-- [Directory input](https://caniuse.com/input-file-directory) is supported in recent Android Chrome (132+) and iOS Safari (18.4+). Safari does not offer a persistent directory handle. Re-select the same folder after reopening. On older browsers choose individual files; select the complete set each time. File-only selection does not expose parent paths, so identical names may be ambiguous. Re-linking reuses unchanged metadata.
-- IndexedDB is browser-local, not a backup. Site-data clearing, private browsing and OS eviction can remove it. Storage persistence is requested, not guaranteed. Export before clearing data. Use one editing tab at a time; simultaneous edits are not merged.
-- Playback depends on the browser's container and codec support. MP3, M4A/AAC, FLAC, WAV, Ogg/Vorbis/Opus and other common containers are checked locally. Unsupported or damaged files are reported; a valid header is not proof every frame will decode. Very large or broken pictures fall back to generated covers. Renaming files changes their identity; files rewritten with the exact same size and modification time can escape incremental detection.
-- Media Session actions, volume, browser autoplay policy, interruptions and background execution are OS-controlled. Reopening restores the track and position **paused**; press Play to resume. iOS may require a user gesture, hardware volume controls or a re-link. Preloading reduces transition latency but cannot guarantee sample-accurate gapless playback or continuous playback after the OS suspends the app.
-
-## Verification
-
-From `frontend/` after `npm ci`:
+## Verify
 
 ```powershell
+cd frontend
 npx playwright install chromium webkit
 npm run typecheck
 npm run lint
@@ -88,12 +141,4 @@ npm run build
 npm run e2e
 ```
 
-Playwright starts the production server on `localhost:3191`. Tests use generated audio and disposable browser profiles, not personal music. They cover 360×800, 390×844, 430×932, 820×1180, 1440×900 and 1920×1080 in Chromium, plus selected WebKit flows. Representative mobile and desktop screens run axe accessibility checks. Screenshots are in `frontend/test-results/`. The large-library browser test seeds 50,000 metadata records; it does **not** decode 50,000 physical recordings. The persistent handle test uses an origin-private directory, not an OS permission dialog. Windows Playwright WebKit rejected standalone WAV/MP3 blobs in testing, so its Windows test checks graceful playback failure and navigation. Chromium tests actual playback. Java tests run with `mvn clean verify` in `backend/`.
-
-QA fixes included a mini-player accessible-name mismatch, an opaque progress overlay, clipped phone category tabs, duplicate-name filtering, redundant artwork storage and unbounded index write batches. Browser automation cannot prove a sustained frame rate, absence of all leaks, or physical phone behaviour. Check a real phone with a locked screen, Bluetooth controls, a call, revoked folder access and storage pressure before relying on it for uninterrupted listening.
-
-## Next
-
-1. Physical-device regression runs with a large mixed-codec collection, including long background sessions.
-2. Local fingerprint-assisted relinking for moved tracks, with user confirmation for ambiguous matches.
-3. Optional measured waveform peaks computed in an idle worker with a strict memory budget.
+E2E covers phone → desktop viewports in Chromium (and key WebKit flows), axe checks, vinyl gestures, and a 50k-metadata stress path. Screenshots land under `frontend/test-results/` (gitignored); the README images live in [`docs/screenshots/`](docs/screenshots/).

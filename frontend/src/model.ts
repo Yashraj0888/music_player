@@ -184,6 +184,28 @@ export function enqueue(q: Queue, ids: string[], next: boolean): Queue {
   };
 }
 
+export function withoutTracks(q: Queue, gone: Set<string>): Queue {
+  if (!gone.size) return q;
+  const current = q.ids[q.index];
+  const ids = q.ids.filter((id) => !gone.has(id));
+  if (!ids.length)
+    return { ...q, ids: [], index: 0, original: undefined, shuffle: false };
+  let index = ids.indexOf(current);
+  if (index < 0) {
+    const next =
+      q.ids.slice(q.index + 1).find((id) => !gone.has(id)) ??
+      q.ids.slice(0, q.index).reverse().find((id) => !gone.has(id));
+    index = next ? ids.indexOf(next) : 0;
+  }
+  const original = q.original?.filter((id) => !gone.has(id));
+  return {
+    ...q,
+    ids,
+    index,
+    original: original?.length ? original : undefined,
+  };
+}
+
 export function fold(value: string) {
   return value
     .normalize("NFKD")

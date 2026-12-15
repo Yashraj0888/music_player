@@ -6,7 +6,7 @@ const chunks = (await readdir(".next/static", { recursive: true }))
   .filter((file) => /\.(css|js|woff2)$/.test(file))
   .map((file) => "/_next/static/" + file.split(sep).join("/"));
 const assets = (await readdir("public"))
-  .filter((file) => /\.(png|webp|webmanifest)$/.test(file))
+  .filter((file) => /\.(png|webp|svg|webmanifest)$/.test(file))
   .map((file) => "/" + file);
 // Include worker chunks even when the user has not yet picked a directory.
 await writeFile(
@@ -14,7 +14,7 @@ await writeFile(
   `const CACHE="nightpress-${version}";
 const shell=${JSON.stringify(["/", ...assets, ...chunks])};
 self.addEventListener("install",event=>{
-  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(shell.map(path=>new Request(path,{cache:"reload"})))));
+  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(shell.map(path=>new Request(path,{cache:"reload"})))).then(()=>self.skipWaiting()));
 });
 self.addEventListener("activate",event=>{
   event.waitUntil((async()=>{
@@ -26,7 +26,14 @@ self.addEventListener("fetch",event=>{
   const req=event.request,url=new URL(req.url);
   if(req.method!=="GET"||url.origin!==self.location.origin||url.protocol==="blob:")return;
   const path=url.pathname;
-  if(path==="/"&&req.mode!=="navigate")return;
+  // Always take the network for the document so a new build is not trapped behind the old shell.
+  if(req.mode==="navigate"||path==="/"){
+    event.respondWith(fetch(req).then(response=>{
+      if(response.ok)caches.open(CACHE).then(cache=>cache.put("/",response.clone()));
+      return response;
+    }).catch(()=>caches.open(CACHE).then(cache=>cache.match("/"))));
+    return;
+  }
   if(shell.includes(path))event.respondWith(caches.open(CACHE).then(cache=>cache.match(path)).then(hit=>hit||fetch(req)));
 });
 `,
